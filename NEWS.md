@@ -1,5 +1,18 @@
 # NEWS file for SimDesign
 
+## Changes in SimDesign 2.20
+
+- Information provided to `runSimulation(..., packages)` now automatically adds `sessionInfo()$otherPkgs`
+  to the list. This detects and adds any explicit `library()` attachments declared before
+  the simulation execution to be exported
+
+- Add `expandReplications()` function to more naturally match the `expandDesign()`
+  structure
+
+- When `summarise()` returns a `list` this information is now stored in a column
+  `SUMMARISE` in the final simulation object. This replaces the previous
+  `SimExtract()` approach to index the same information
+
 ## Changes in SimDesign 2.19.1
 
 - `print.Design()` gains a `show.IDs` flag to show the internally stored condition

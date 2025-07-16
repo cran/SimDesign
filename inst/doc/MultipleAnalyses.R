@@ -14,25 +14,28 @@ SimDesign::SimFunctions()
 ## -----------------------------------------------------------------------------
 SimDesign::SimFunctions(nAnalyses = 2)
 
-## -----------------------------------------------------------------------------
-library(SimDesign)
-# SimFunctions(nAnalyses = 2)
-
-sample_sizes <- c(250, 500, 1000)
-nitems <- c(10, 20)
-Design <- createDesign(sample_size = sample_sizes, 
-                       nitems = nitems)
-
-# create list of additional parameters which are fixed across conditions
-set.seed(1)
-pars_10 <- rbind(a = round(rlnorm(10, .3, .5)/1.702, 2),
-                 d = round(rnorm(10, 0, .5)/1.702, 2))
-pars_20 <- rbind(a = round(rlnorm(20, .3, .5)/1.702, 2),
-                 d = round(rnorm(20, 0, .5)/1.702, 2))
-pars <- list(ten=pars_10, twenty=pars_20)
-
-P_logit <- function(a, d, Theta) exp(a * Theta + d) / (1 + exp(a * Theta + d))
-P_ogive <- function(a, d, Theta) pnorm(a * Theta + d)
+## ----eval=FALSE---------------------------------------------------------------
+# # Note that all attached packages are automatically exported in SimDesign
+# library(SimDesign)
+# library(mirt)
+# library(lavaan)
+# # SimFunctions(nAnalyses = 2)
+# 
+# sample_sizes <- c(250, 500, 1000)
+# nitems <- c(10, 20)
+# Design <- createDesign(sample_size = sample_sizes,
+#                        nitems = nitems)
+# 
+# # create list of additional parameters which are fixed across conditions
+# set.seed(1)
+# pars_10 <- rbind(a = round(rlnorm(10, .3, .5)/1.702, 2),
+#                  d = round(rnorm(10, 0, .5)/1.702, 2))
+# pars_20 <- rbind(a = round(rlnorm(20, .3, .5)/1.702, 2),
+#                  d = round(rnorm(20, 0, .5)/1.702, 2))
+# pars <- list(ten=pars_10, twenty=pars_20)
+# 
+# P_logit <- function(a, d, Theta) exp(a * Theta + d) / (1 + exp(a * Theta + d))
+# P_ogive <- function(a, d, Theta) pnorm(a * Theta + d)
 
 ## ----eval=FALSE---------------------------------------------------------------
 # Generate <- function(condition, fixed_objects) {
@@ -96,12 +99,33 @@ P_ogive <- function(a, d, Theta) pnorm(a * Theta + d)
 #     ret
 # }
 
+## ----include=FALSE------------------------------------------------------------
+# Note that all attached packages are automatically exported in SimDesign
+library(SimDesign)
+# SimFunctions(nAnalyses = 2)
+
+sample_sizes <- c(250, 500, 1000)
+nitems <- c(10, 20)
+Design <- createDesign(sample_size = sample_sizes, 
+                       nitems = nitems)
+
+# create list of additional parameters which are fixed across conditions
+set.seed(1)
+pars_10 <- rbind(a = round(rlnorm(10, .3, .5)/1.702, 2),
+                 d = round(rnorm(10, 0, .5)/1.702, 2))
+pars_20 <- rbind(a = round(rlnorm(20, .3, .5)/1.702, 2),
+                 d = round(rnorm(20, 0, .5)/1.702, 2))
+pars <- list(ten=pars_10, twenty=pars_20)
+
+P_logit <- function(a, d, Theta) exp(a * Theta + d) / (1 + exp(a * Theta + d))
+P_ogive <- function(a, d, Theta) pnorm(a * Theta + d)
+
 ## ----eval=FALSE---------------------------------------------------------------
 # res <- runSimulation(Design, replications=100, verbose=FALSE, parallel=TRUE,
 #                      generate=Generate,
 #                      analyse=list(FIML=Analyse.FIML, DWLS=Analyse.DWLS),
 #                      summarise=Summarise, filename = 'mirt_lavaan',
-#                      packages=c('mirt', 'lavaan'), fixed_objects=pars)
+#                      fixed_objects=pars)
 
 ## ----include=FALSE------------------------------------------------------------
 res <- structure(list(sample_size = c(250, 500, 1000, 250, 500, 1000
@@ -545,5 +569,5 @@ Design
 #                      generate=Generate,
 #                      analyse=list(Analyse.FIML, Analyse.DWLS),
 #                      summarise=Summarise, filename = 'mirt_lavaan',
-#                      packages=c('mirt', 'lavaan'), fixed_objects=pars)
+#                      fixed_objects=pars)
 

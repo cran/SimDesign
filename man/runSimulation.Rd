@@ -75,9 +75,9 @@ analyse the simulated data). See \code{\link{Analyse}} for details}
   each \code{design} condition. Return of this function, in order
   of increasing complexity, should be: a named numeric vector or \code{data.frame}
   with one row, a \code{matrix} or \code{data.frame} with more than one row, and,
-  failing these more atomic types, a named \code{list}. For summary objects that
-  are not easily appended to the original \code{design} object use
-  \code{\link{SimExtract}} with the option \code{what = 'summarise'}.
+  failing these more atomic types, a named \code{list}. When a \code{list} is returned
+  the final simulation object will contain a column \code{SUMMARISE} containing the
+  summary results for each respective condition
 
   Note that unlike the Generate and Analyse
   steps, the Summarise portion is not as important to perfectly organize
@@ -121,11 +121,12 @@ constant global elements (e.g., a constant for sample size)}
 
 \item{packages}{a character vector of external packages to be used during the simulation (e.g.,
 \code{c('MASS', 'extraDistr', 'simsem')} ). Use this input when running code in
-parallel to use non-standard functions from additional packages,
-otherwise the functions must be made available by using explicit
-\code{\link{library}} or \code{\link{require}} calls within the provided simulation functions.
-Alternatively, functions can be called explicitly without attaching the package
-with the \code{::} operator
+parallel to use non-standard functions from additional packages. Note that any previously attached
+packages explicitly loaded via \code{\link{library}} or \code{\link{require}}
+will be automatically added to this list, provided that they are visible
+in the \code{otherPkgs} element
+from \code{\link[utils]{sessionInfo}}. Alternatively, functions can be called
+explicitly without attaching the package with the \code{::} operator
 (e.g., \code{extraDistr::rgumbel()})}
 
 \item{filename}{(optional) the name of the \code{.rds} file to save the final
