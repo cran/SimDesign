@@ -1,5 +1,30 @@
 # NEWS file for SimDesign
 
+## Changes in SimDesign 2.21
+
+- `createDesign()` gains a `fully.crossed = TRUE` argument. When disabled (`FALSE`) will create a 
+  column-binded object instead of a fully crossed experimental design
+
+- `verbose` flags now check for interactivity instead of simple logical. Provides less verbose
+  output when compiled in, for instance, markdown files
+
+- Maximum number of errors (`max_errors`) reduced to 5 during interactive debugging mode to 
+  slightly avoid delayed browsing
+
+- `Attach(..., Rstudio_flags = TRUE)` now copies the output to the 
+  clipboard for easier insertion into existing code. Only performed 
+  in interative sessions
+
+- Added `not_parallel` argument to `runSimulation()` to avoid using 
+  parallel processing for specific row conditions. Also works within 
+  `runArraySimulation()`
+
+- `runSimulation()` gains a `check.globals` argument roughly check for objects 
+  usage from the global environment
+  
+- Bugfix in `runArraySimulation()` when distributing complied code with parallel 
+  processing (reported by Udi Alter)
+
 ## Changes in SimDesign 2.20
 
 - Information provided to `runSimulation(..., packages)` now automatically adds `sessionInfo()$otherPkgs`

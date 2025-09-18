@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2025-07-16" />
+<meta name="date" content="2025-09-18" />
 
 <title>Introduction to the SimDesign package</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Introduction to the SimDesign package</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2025-07-16</h4>
+<h4 class="date">2025-09-18</h4>
 
 </div>
 
@@ -1626,35 +1626,11 @@ Design</code></pre>
 <p>The last stage of the <code>SimDesign</code> work-flow is to pass the four defined elements to the <code>runSimulation()</code> function which, unsurprisingly given its name, runs the simulation.</p>
 <p>There are numerous options available in the function, and these should be investigated by reading the <code>help(runSimulation)</code> HTML file. Options for performing simulations in parallel, storing/resuming temporary results, debugging functions, and so on are available. Below we simply request that each condition be run 1000 times on a single processor, and finally store the results to an object called <code>res</code>.</p>
 <pre class="r"><code>res &lt;- runSimulation(Design, replications = 1000, generate=Generate, 
-                         analyse=Analyse, summarise=Summarise)</code></pre>
-<pre><code>## 
-## Design: 1/8;   Replications: 1000;   RAM Used: 63.3 Mb;   Total Time: 0.00s 
-##  Conditions: sample_size=30, distribution=norm
-## 
-## Design: 2/8;   Replications: 1000;   RAM Used: 63.4 Mb;   Total Time: 0.32s 
-##  Conditions: sample_size=60, distribution=norm
-## 
-## Design: 3/8;   Replications: 1000;   RAM Used: 63.5 Mb;   Total Time: 0.64s 
-##  Conditions: sample_size=120, distribution=norm
-## 
-## Design: 4/8;   Replications: 1000;   RAM Used: 63.5 Mb;   Total Time: 1.00s 
-##  Conditions: sample_size=240, distribution=norm
-## 
-## Design: 5/8;   Replications: 1000;   RAM Used: 63.5 Mb;   Total Time: 1.36s 
-##  Conditions: sample_size=30, distribution=chi
-## 
-## Design: 6/8;   Replications: 1000;   RAM Used: 63.6 Mb;   Total Time: 1.68s 
-##  Conditions: sample_size=60, distribution=chi
-## 
-## Design: 7/8;   Replications: 1000;   RAM Used: 63.6 Mb;   Total Time: 2.02s 
-##  Conditions: sample_size=120, distribution=chi
-## 
-## Design: 8/8;   Replications: 1000;   RAM Used: 63.6 Mb;   Total Time: 2.35s 
-##  Conditions: sample_size=240, distribution=chi
-## </code></pre>
-<pre class="r"><code># Final simulation object
+                         analyse=Analyse, summarise=Summarise)
+
+# Final simulation object
 res</code></pre>
-<pre><code>## # A tibble: 8 × 19
+<pre><code>## # A tibble: 8 × 18
 ##   sample_size distribution bias.mean_no_trim bias.mean_trim.1 bias.mean_trim.2
 ##         &lt;dbl&gt; &lt;chr&gt;                    &lt;dbl&gt;            &lt;dbl&gt;            &lt;dbl&gt;
 ## 1          30 norm              -0.0048080        -0.0046834       -0.0029265 
@@ -1665,11 +1641,11 @@ res</code></pre>
 ## 6          60 chi               -0.0042835        -0.34631         -0.49384   
 ## 7         120 chi               -0.0050244        -0.34566         -0.48818   
 ## 8         240 chi               -0.000058300      -0.34650         -0.48943   
-## # ℹ 14 more variables: bias.median &lt;dbl&gt;, RMSE.mean_no_trim &lt;dbl&gt;,
+## # ℹ 13 more variables: bias.median &lt;dbl&gt;, RMSE.mean_no_trim &lt;dbl&gt;,
 ## #   RMSE.mean_trim.1 &lt;dbl&gt;, RMSE.mean_trim.2 &lt;dbl&gt;, RMSE.median &lt;dbl&gt;,
 ## #   RE.mean_no_trim &lt;dbl&gt;, RE.mean_trim.1 &lt;dbl&gt;, RE.mean_trim.2 &lt;dbl&gt;,
-## #   RE.median &lt;dbl&gt;, REPLICATIONS &lt;dbl&gt;, SIM_TIME &lt;chr&gt;, RAM_USED &lt;chr&gt;,
-## #   SEED &lt;int&gt;, COMPLETED &lt;chr&gt;</code></pre>
+## #   RE.median &lt;dbl&gt;, REPLICATIONS &lt;dbl&gt;, SIM_TIME &lt;chr&gt;, SEED &lt;int&gt;,
+## #   COMPLETED &lt;chr&gt;</code></pre>
 <p>If <code>runSimulation(..., store_results = TRUE)</code> were used, which is the current default in the package if RAM is not an issue, then the complete stored results can be viewed using</p>
 <pre class="r"><code># Extract complete set of stored results
 results &lt;- SimResults(res)

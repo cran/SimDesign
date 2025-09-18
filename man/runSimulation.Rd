@@ -27,6 +27,7 @@ runSimulation(
   notifier = NULL,
   beep = FALSE,
   sound = 1,
+  check.globals = FALSE,
   CI = 0.95,
   seed = NULL,
   boot_method = "none",
@@ -35,8 +36,9 @@ runSimulation(
   resume = TRUE,
   save_details = list(),
   control = list(),
+  not_parallel = NULL,
   progress = TRUE,
-  verbose = TRUE
+  verbose = interactive()
 )
 
 \method{summary}{SimDesign}(object, ...)
@@ -299,6 +301,14 @@ argument must be supplied with a valid notifier object (or a list of notifier ob
 
 \item{sound}{\code{sound} argument passed to \code{beepr::beep()}}
 
+\item{check.globals}{logical; should the functions be inspected for potential global variable usage?
+Using global object definitions will raise issues with parallel processing, and therefore
+any global object to be use in the simulation should either be defined within the code
+itself of included in the \code{fixed_objects} input. Setting this value to \code{TRUE} will
+return a character vector of potentially problematic objects/functions that appear global, the
+latter of which can be ignored. Careful inspection of this list may prove useful in tracking down
+object export issues}
+
 \item{CI}{bootstrap confidence interval level (default is 95\%)}
 
 \item{seed}{a vector or list of integers to be used for reproducibility.
@@ -522,12 +532,18 @@ in the simulation}
 
    }}
 
+\item{not_parallel}{integer vector indicating which rows in the \code{design}
+object should not be run in parallel. This is useful when some version of
+\code{parallel} is used, however the overhead that tags along with parallel processing
+results in higher processing times than simply running the simulation with one core.}
+
 \item{progress}{logical; display a progress bar (using the \code{pbapply} package)
 for each simulation condition?
 This is useful when simulations conditions take a long time to run (see also the
 \code{notification} argument). Default is \code{TRUE}}
 
-\item{verbose}{logical; print messages to the R console? Default is \code{TRUE}}
+\item{verbose}{logical; print messages to the R console? Default is \code{TRUE} when
+in interactive mode}
 
 \item{object}{SimDesign object returned from \code{\link{runSimulation}}}
 
