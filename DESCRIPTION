@@ -1,11 +1,11 @@
 Package: SimDesign
 Title: Structure for Organizing Monte Carlo Simulation Designs
-Version: 2.21
+Version: 2.22
 Authors@R: c(person("Phil", "Chalmers", email = "rphilip.chalmers@gmail.com", role = c("aut", "cre"),
                     comment = c(ORCID="0000-0001-5332-2810")),
              person("Matthew", "Sigal", role = c("ctb")),
              person("Ogreden", family="Oguzhan", role = c("ctb")),
-             person("Mikko ", family="Ronkko", role = c("ctb")),
+             person("Mikko", family="Rönkkö", role = c("aut")),
              person("Moritz", family="Ketzer", role = c("ctb")))
 Description: Provides tools to safely and efficiently organize and execute 
     Monte Carlo simulation experiments in R.
@@ -31,16 +31,16 @@ ByteCompile: yes
 LazyData: true
 URL: http://philchalmers.github.io/SimDesign/,
         https://github.com/philchalmers/SimDesign/wiki
-RoxygenNote: 7.3.2
+RoxygenNote: 7.3.3
 Encoding: UTF-8
 NeedsCompilation: no
-Packaged: 2025-09-18 13:00:18 UTC; phil
+Packaged: 2025-12-16 18:29:39 UTC; phil
 Author: Phil Chalmers [aut, cre] (ORCID:
     <https://orcid.org/0000-0001-5332-2810>),
   Matthew Sigal [ctb],
   Ogreden Oguzhan [ctb],
-  Mikko Ronkko [ctb],
+  Mikko Rönkkö [aut],
   Moritz Ketzer [ctb]
 Maintainer: Phil Chalmers <rphilip.chalmers@gmail.com>
 Repository: CRAN
-Date/Publication: 2025-09-18 14:30:02 UTC
+Date/Publication: 2025-12-17 06:40:53 UTC
