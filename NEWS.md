@@ -1,5 +1,19 @@
 # NEWS file for SimDesign
 
+## Changes in SimDesign 2.23
+
+- Add a `descript()` function for marginal and conditional summary statistics 
+  that work well with `dplyr::group_by()`. Can be used for general data summaries
+  as well
+
+- Added `center` arguments to `bias()`, `RMSD()`, and `MSE()` to change central
+  tendency report (suggested by Michael Truong; #81)
+
+- `SimExtract()` gains a `log_times` element to view the generate/analyse
+  execution times for each independent replication (see issue #80). Relatedly,
+  `runSimulation()` gains `control$logging` element to printing and storing the 
+  logging information
+
 ## Changes in SimDesign 2.22
 
 - `runSimulation()` gains a `prepare` function argument for loading or preparing
