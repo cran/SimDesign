@@ -97,6 +97,7 @@ for(i in 1:1000){
     results[i, ] <- res
 }
 head(results)
+descript(results) # common descriptive statistics
 
 ## -----------------------------------------------------------------------------
 Summarise(condition, results) 

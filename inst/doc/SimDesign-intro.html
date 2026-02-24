@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-02-09" />
+<meta name="date" content="2026-02-23" />
 
 <title>Introduction to the SimDesign package</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Introduction to the SimDesign package</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-02-09</h4>
+<h4 class="date">2026-02-23</h4>
 
 </div>
 
@@ -1727,6 +1727,14 @@ head(results)</code></pre>
 ## [4,]          2.7         2.6         2.6    2.7
 ## [5,]          3.2         3.2         3.2    3.0
 ## [6,]          3.1         3.1         3.0    3.1</code></pre>
+<pre class="r"><code>descript(results) # common descriptive statistics</code></pre>
+<pre><code>## # A tibble: 4 × 12
+##   VARS           n  mean  trim    sd    skew  kurt   min   P25   P50   P75   max
+##   &lt;fct&gt;      &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
+## 1 mean_no_t…  1000  3.00  3.00 0.174  0.0821 0.135  2.45  2.89  3.00  3.11  3.67
+## 2 mean_trim…  1000  3.00  3.00 0.178  0.0656 0.145  2.40  2.88  3.00  3.11  3.67
+## 3 mean_trim…  1000  3.00  3.00 0.186  0.0297 0.142  2.39  2.88  3.00  3.12  3.68
+## 4 median      1000  3.00  3.00 0.215 -0.0399 0.137  2.24  2.86  3.00  3.14  3.78</code></pre>
 <p>The matrix stored in <code>results</code> contains 1000 parameter estimates returned from each statistic. After this is obtained, we can move on to summarising the output through the <code>Summarise()</code> function to obtain average estimates, their associated sampling error, their efficiency, and so on.</p>
 <pre class="r"><code>Summarise(condition, results) </code></pre>
 <pre><code>## bias.mean_no_trim  bias.mean_trim.1  bias.mean_trim.2       bias.median 
