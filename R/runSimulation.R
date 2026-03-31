@@ -28,8 +28,8 @@
 #' \describe{
 #'    \item{1)}{Define a suitable \code{Design} object (a \code{tibble} or \code{data.frame})
 #'       containing fixed conditional
-#'       information about the Monte Carlo simulations. Each row or this \code{design} object pertains
-#'       to a unique set of simulation to study, while each column the simulation factor under
+#'       information about the Monte Carlo simulations. Each row of this \code{design} object pertains
+#'       to a unique set of simulation conditions to study, while each column the simulation factor under
 #'       investigation (e.g., sample size,
 #'       distribution types, etc). This is often expedited by using the
 #'       \code{\link{createDesign}} function, and if necessary the argument \code{subset}
@@ -96,7 +96,7 @@
 #' Most often though, saving the complete list of seeds is unnecessary as problematic seeds are
 #' automatically stored in the final simulation object to allow for easier replicability
 #' of potentially problematic errors (which incidentally can be extracted
-#' using \code{SimExtract(res, 'error_seeds')} and passed to the \code{load_seed} argument). Finally,
+#' from \code{SimErrors(res, seeds=TRUE)} and passed to the \code{load_seed} argument). Finally,
 #' providing a vector of \code{seeds} is also possible to ensure
 #' that each simulation condition is macro reproducible under the single/multi-core method selected.
 #'
@@ -114,7 +114,7 @@
 #' In the event of a computer crash, power outage, etc, if \code{save = TRUE} was used (the default)
 #' then the original code used to execute \code{runSimulation()} need only be re-run to resume
 #' the simulation. The saved temp file will be read into the function automatically, and the
-#' simulation will continue one the condition where it left off before the simulation
+#' simulation will continue at the condition where it left off before the simulation
 #' state was terminated. If users wish to remove this temporary
 #' simulation state entirely so as to start anew then simply pass \code{SimClean(temp = TRUE)}
 #' in the R console to remove any previously saved temporary objects.
@@ -126,7 +126,7 @@
 #' R objects defined in the global environment will generally \emph{not} be visible across nodes.
 #' Hence, you may see errors such as \code{Error: object 'something' not found} if you try to use
 #' an object that is defined in the work space but is not passed to \code{runSimulation}.
-#' To avoid this type or error, simply pass additional objects to the
+#' To avoid this type of error, simply pass additional objects to the
 #' \code{fixed_objects} input (usually it's convenient to supply a named list of these objects).
 #' Fortunately, however, \emph{custom functions defined in the global environment are exported across
 #' nodes automatically}. This makes it convenient when writing code because custom functions will
@@ -176,7 +176,7 @@
 #'
 #'   Omitting this function will return a tibble with the \code{Design}
 #'   and associated results information for all
-#'   \code{nrow(Design) * repliations} evaluations if the results from each
+#'   \code{nrow(Design) * replications} evaluations if the results from each
 #'   \code{Analyse()} call was a one-dimensional vector.
 #'   For more general objects returned by \code{Analyse()}
 #'   (such as \code{list}s), a \code{list}
@@ -229,7 +229,7 @@
 #'   \code{\}}
 #'
 #'   This approach allows you to: (1) pre-generate expensive condition-specific objects
-#'   prior to running the simulation , (2) save them as individual
+#'   prior to running the simulation, (2) save them as individual
 #'   RDS files, and (3) load them efficiently during the simulation. This is preferable to
 #'   generating objects within \code{prepare()} itself because it allows you to inspect the
 #'   objects, ensures reproducibility, and separates object generation from the simulation workflow.
@@ -345,7 +345,8 @@
 #'   Each saved object will contain a list of three elements containing the
 #'   condition (row from \code{design}),
 #'   results (as a \code{list} or \code{matrix}), and try-errors.
-#'   See \code{\link{SimResults}} for an example of how to read these \code{.rds} files back into R
+#'   See \code{\link{SimResults}} and \code{\link{SimRead}}
+#'   for an example of how to read these \code{.rds} files back into R
 #'   after the simulation is complete. Default is \code{FALSE}.
 #'
 #'   WARNING: saving results to your hard-drive can fill up space very quickly for
@@ -365,8 +366,8 @@
 #'   E.g., \code{load_seed = 'design-row-2/seed-1'}
 #'   will load the first seed in the second row of the \code{design} input, or
 #'   explicitly passing the
-#'   elements from \code{.Random.seed} (see \code{\link{SimExtract}} to extract
-#'   the seeds associated explicitly
+#'   elements from \code{.Random.seed} (see \code{\link{SimExtract}}
+#'   or \code{\link{SimErrors}} to extract  the seeds associated explicitly
 #'   with errors during the simulation, where each column represents a unique seed).
 #'   If the input is a character vector then it is important NOT
 #'   to modify the \code{design} input object, otherwise the path may not point
@@ -401,6 +402,10 @@
 #'   commonly used features. These include
 #'
 #'   \describe{
+#'
+#'     \item{\code{use_mirai}}{logical (default is \code{TRUE}); when defining the \code{cl}
+#'       object internally, should the cluster object be built using \code{mirai} or \code{parallel}?
+#'       Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25}
 #'
 #'     \item{\code{stop_on_fatal}}{logical (default is \code{FALSE}); should the simulation be
 #'       terminated immediately when
@@ -564,7 +569,7 @@
 #'       in the current working directory then a unique one will be created automatically. Default is
 #'       \code{'SimDesign-results_'} with the associated \code{compname} appended if no
 #'       \code{filename} is defined, otherwise the filename is used to replace 'SimDesign'
-#'       in the string}
+#'       in the string. See \code{\link{SimRead}} to read in the individual files}
 #'
 #'     \item{\code{save_results_filename}}{a string indicating the name file to store, where the
 #'       \code{Design} row ID will be appended to ensure uniqueness across rows. Specifying
@@ -575,7 +580,8 @@
 #'       for HPC structures that allow asynchronous file storage).
 #'       WARNING: the uniqueness of the file names are not checked using
 #'       this approach, therefore please ensure that each generated name will be unique a priori,
-#'       such as naming the file based on the supplied row condition information}
+#'       such as naming the file based on the supplied row condition information.
+#'       See \code{\link{SimRead}} to read in the individual files}
 #'
 #'     \item{\code{save_seeds_dirname}}{a string indicating the name of the folder to save
 #'       \code{.Random.seed} objects to when \code{save_seeds = TRUE}. If a directory/folder
@@ -586,8 +592,9 @@
 #'       in the string}
 #'
 #'       \item{\code{tmpfilename}}{string indicating the temporary file name to save
-#'         provisional information to. If not specified the following will be used:
-#'         \code{paste0('SIMDESIGN-TEMPFILE_', compname, '.rds')}}
+#'         provisional information to using the \code{qs2} format.
+#'         If not specified the following will be used:
+#'         \code{paste0('SIMDESIGN-TEMPFILE_', compname)}}
 #'
 #'   }
 #'
@@ -601,7 +608,8 @@
 #' @param ncores number of cores to be used in parallel execution (ignored if using the
 #'   \code{\link[future]{future}} package approach). Default uses all available minus 1
 #'
-#' @param save logical; save the temporary simulation state to the hard-drive? This is useful
+#' @param save logical; save the temporary simulation state to the hard-drive using
+#'   \code{qs2::qd_save()}? This is useful
 #'   for simulations which require an extended amount of time, though for shorter simulations
 #'   can be disabled to slightly improve computational efficiency. When \code{TRUE},
 #'   which is the default when evaluating \code{replications > 2}, a temp file
@@ -615,7 +623,8 @@
 #'   To recover your simulation at the last known location (having patched the issues in the
 #'   previous execution code) simply re-run the code you used to
 #'   initially define the simulation and the external file will automatically be detected and read-in.
-#'   Default is \code{TRUE} when \code{replications > 10} and \code{FALSE} otherwise
+#'   Default is \code{TRUE} when \code{replications > 10} and \code{FALSE} otherwise.
+#'   See also \code{\link{SimRead}} to read and inspect the stored files
 #'
 #' @param resume logical; if a temporary \code{SimDesign} file is detected should
 #'   the simulation resume from this location? Keeping this \code{TRUE} is generally recommended,
@@ -721,7 +730,7 @@
 #' \code{ERRORS} and \code{WARNINGS} which contain counts for the number of error or warning
 #' messages that were caught (if no errors/warnings were observed these columns will be omitted).
 #' Note that to extract the specific error and warnings messages see
-#' \code{\link{SimExtract}}. Finally,
+#' \code{\link{SimErrors}} and \code{\link{SimWarnings}}. Finally,
 #' if \code{boot_method} was a valid input other than 'none' then the final right-most
 #' columns will contain the labels
 #' \code{BOOT_} followed by the name of the associated meta-statistic defined in \code{summarise()} and
@@ -731,9 +740,9 @@
 #'
 #' @seealso \code{\link{SimFunctions}}, \code{\link{createDesign}},
 #'   \code{\link{Generate}}, \code{\link{Analyse}}, \code{\link{Summarise}},
-#'   \code{\link{SimExtract}},
+#'   \code{\link{SimErrors}}, \code{\link{SimWarnings}}, \code{\link{SimExtract}},
 #'   \code{\link{reSummarise}}, \code{\link{SimClean}}, \code{\link{SimAnova}}, \code{\link{SimResults}},
-#'   \code{\link{SimCollect}}, \code{\link{Attach}}, \code{\link{AnalyseIf}},
+#'   \code{\link{SimCollect}}, \code{\link{SimRead}}, \code{\link{Attach}}, \code{\link{AnalyseIf}},
 #'   \code{\link{SimShiny}}, \code{\link{manageWarnings}}, \code{\link{runArraySimulation}}
 #'
 #' @export runSimulation
@@ -798,14 +807,14 @@
 #'                        generate=Generate, analyse=Analyse, summarise=Summarise)
 #' Final
 #' (results <- SimResults(Final))
-#' results |> dplyr::group_by(N) |> descript()
+#' results |> group_by(N) |> descript()
 #'
 #' # reproduce exact simulation
 #' Final_rep <- runSimulation(design=Design, replications=2, seed=Final$SEED,
 #'                        generate=Generate, analyse=Analyse, summarise=Summarise)
 #' Final_rep
 #' (results <- SimResults(Final_rep))
-#' results |> dplyr::group_by(N) |> descript()
+#' results |> group_by(N) |> descript()
 #'
 #' \dontrun{
 #' # run with more standard number of replications
@@ -813,7 +822,7 @@
 #'                        generate=Generate, analyse=Analyse, summarise=Summarise)
 #' Final
 #' (results <- SimResults(Final))
-#' results |> dplyr::group_by(N) |> descript()
+#' results |> group_by(N) |> descript()
 #'
 #' #~~~~~~~~~~~~~~~~~~~~~~~~
 #' #### Extras
@@ -1172,6 +1181,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         stopifnot("Argument(s) to save_details list invalid"=
                       all(names(save_details) %in% valid_save_details.list()))
     }
+    if(is.null(control$use_mirai)) control$use_mirai <- TRUE
     if(is.null(control$global_fun_level)) control$global_fun_level <- 2
     if(is.null(control$useAnalyseHandler)) control$useAnalyseHandler <- TRUE
     useAnalyseHandler <- control$useAnalyseHandler
@@ -1332,7 +1342,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     if(is.null(out_rootdir)) { out_rootdir <- '.' }
        else { dir.create(out_rootdir, showWarnings=FALSE) }
     if(is.null(tmpfilename))
-        tmpfilename <- paste0('SIMDESIGN-TEMPFILE_', compname, '.rds')
+        tmpfilename <- paste0('SIMDESIGN-TEMPFILE_', compname)
     if(is.null(save_results_dirname)){
         save_results_dirname <-
             if(!is.null(filename)) paste0(filename, '-results_', compname)
@@ -1500,8 +1510,13 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     export_funs <- parent_env_fun(control$global_fun_level)
     if(parallel){
         if(!useFuture && is.null(cl)){
-            cl <- parallel::makeCluster(ncores, type=type)
-            on.exit(parallel::stopCluster(cl), add = TRUE)
+            if(control$use_mirai){
+                cl <- mirai::make_cluster(ncores)
+                on.exit(mirai::stop_cluster(cl), add = TRUE)
+            } else {
+                cl <- parallel::makeCluster(ncores, type=type)
+                on.exit(parallel::stopCluster(cl), add = TRUE)
+            }
         }
         if(!useFuture){
             parallel::clusterExport(cl=cl, export_funs, envir = parent.frame(1L))
@@ -1510,7 +1525,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             if(!is.null(prepare))
                 parallel::clusterExport(cl=cl, "prepare", envir = environment())
             if(verbose)
-                message(sprintf("\nNumber of parallel clusters in use: %i", length(cl)))
+                message(sprintf("\nNumber of cores used in cluster: %i", length(cl)))
         }
     }
     if(check.globals){
@@ -1533,7 +1548,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                               '\nIf not intended, use SimClean() prior to calling runSimulation()'),
                             file.path(out_rootdir, tmpfilename)))
 
-        Result_list <- readRDS(file.path(out_rootdir, tmpfilename))
+        Result_list <- SimRead(file.path(out_rootdir, tmpfilename))
         if(unname(attr(Result_list, 'SimDesign_names')['design_names']) !=
            paste0(colnames(design), collapse=';'))
             stop('design names are not the same upon resuming simulation.', call.=FALSE)
@@ -1548,8 +1563,9 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             }
         }
         pick_tmp <- min(c(which(sapply(Result_list, is.null)), nrow(design)))
-        if(pick_tmp > 1)
-            if(any(colnames(Result_list[[pick_tmp - 1]]) == 'FATAL_TERMINATION'))
+        if(pick_tmp > 1)                 # TODO 2nd test can throw false positives
+            if(any(colnames(Result_list[[pick_tmp - 1]]) == 'FATAL_TERMINATION' |
+                   grepl('reached elapsed time limit', colnames(Result_list[[pick_tmp - 1]]))))
                 pick_tmp <- pick_tmp - 1
         start <- ifelse(is.na(resume.row), pick_tmp, resume.row)
         time0 <- time1 - Result_list[[start-1L]]$SIM_TIME
@@ -1758,7 +1774,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             time1 <- proc.time()[3L]
             Result_list[[i]]$SIM_TIME <- time1 - time0
             if(save || save_results)
-                saveRDS(Result_list, file.path(out_rootdir, tmpfilename))
+                qs2::qd_save(Result_list, file.path(out_rootdir, tmpfilename))
         }
 
         if(notification == "condition") {

@@ -12,14 +12,15 @@ parent_env_fun <- function(level=2){
     ret
 }
 
-unique_filename <- function(filename, safe = TRUE, verbose = TRUE){
+unique_filename <- function(filename, safe = TRUE, verbose = TRUE,
+                            ext = '.rds'){
     if(!is.null(filename) && safe){ #save file
         filename <- gsub('.rds', "", filename)
         filename0 <- filename
         count <- 1L
         # create a new file name if old one exists, and throw warning
         while(TRUE){
-            filename <- paste0(filename, '.rds')
+            filename <- paste0(filename, ext)
             if(file.exists(filename)){
                 filename <- paste0(filename0, '-', count)
                 count <- count + 1L
@@ -27,7 +28,7 @@ unique_filename <- function(filename, safe = TRUE, verbose = TRUE){
         }
         if(count > 1L)
             if(verbose && safe)
-                message(paste0('\nWARNING:\n\"', filename0, '.rds\" existed in the working directory.
+                message(paste0('\nWARNING:\n', filename0, 'existed in the working directory.
                                Using a unique file name instead.\n'))
     }
     filename
@@ -984,7 +985,8 @@ valid_control.list <- function()
       "store_warning_seeds", "include_replication_index", "include_reps", "try_all_analyse",
       "allow_na", "allow_nan", "type", "print_RAM", "max_time", "max_RAM",
       "tol", "summarise.reg_data", "rel.tol", "k.success", "interpolate.R", "bolster",
-      "include_reps", 'global_fun_level', 'useAnalyseHandler', 'max_time.start', 'logging')
+      "include_reps", 'global_fun_level', 'useAnalyseHandler', 'max_time.start', 'logging',
+      'use_mirai')
 
 valid_save_details.list <- function()
     c("safe", "compname", "out_rootdir", "save_results_dirname", "save_results_filename",
@@ -1049,4 +1051,26 @@ add_cbind <- function(lst){
         ret <- cbind(ret, lst[[i]][,!(nms2 %in% nms)])
     }
     dplyr::as_tibble(ret)
+}
+
+
+#' Read simulation files
+#'
+#' Convenience function that switches between \code{readRDS()} and
+#' \code{qs2::qs_read()} for functions saved with \code{SimDesign}.
+#' By convention, objects saved with the extension \code{.rds} are read
+#' as R binary files and typically reflect the final object from
+#' \code{\link{runSimulation}} or \code{\link{runArraySimulation}},
+#' while files without an extension are read using \code{qs2} (most often
+#' temporary files or results written to an associated sub-directory).
+#'
+#' @export
+#' @return the R binary object
+#' @param filename name of the file to read in
+SimRead <- function(filename){
+    file_ext <- tools::file_ext(filename)
+    tmp <- if(tolower(file_ext) == 'rds')
+        try(readRDS(filename), TRUE)
+    else try(qs2::qd_read(filename), TRUE)
+    tmp
 }

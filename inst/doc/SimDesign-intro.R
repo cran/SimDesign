@@ -73,6 +73,14 @@ results <- SimResults(res)
 results
 
 ## -----------------------------------------------------------------------------
+# summary statistics for complete results
+descript(results)
+
+# conditional summary statistics using dplyr verbs
+results |> group_by(sample_size, distribution) |> 
+    descript()
+
+## -----------------------------------------------------------------------------
 REs <- res[,grepl('RE\\.', colnames(res))]
 data.frame(Design, REs)
 

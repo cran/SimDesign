@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-02-23" />
+<meta name="date" content="2026-03-31" />
 
 <title>Managing warning and error messages</title>
 
@@ -1505,15 +1505,58 @@ div.tocify {
 
 <h1 class="title toc-ignore">Managing warning and error messages</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-02-23</h4>
+<h4 class="date">2026-03-31</h4>
 
 </div>
 
 
 <p>Error catching is an important area to consider when creating Monte Carlo simulations. Sometimes, iterative algorithms will ‘fail to converge’, or otherwise crash for other reasons (e.g., sparse data). Moreover, errors may happen in unexpected combinations of the design factors under investigation, which can lead to abrupt termination of a simulation’s execution.</p>
-<p><code>SimDesign</code> makes managing errors much easier because the internal functions are automatically wrapped within <code>try</code> blocks, and therefore simulations will not terminate unexpectedly. This type of information is also collected in the final simulation object since it may be relevant to the writer that something unknown is going wrong in the code-base. Below we demonstrate what happens when errors are thrown and caught, and how this information is tracked in the returned object.</p>
-<div id="define-the-functions" class="section level1" number="1">
-<h1 number="1"><span class="header-section-number">1</span> Define the functions</h1>
+<p><code>SimDesign</code> makes managing errors much easier because the internal functions are automatically wrapped within <code>try()</code> blocks, and therefore simulations will not terminate unexpectedly. This type of information is also collected in the final simulation object since it may be relevant to the writer that something unknown is going wrong in the code-base. Below we demonstrate what happens when errors are thrown and caught, and how this information is tracked in the returned object.</p>
+<div id="potential-prerequisite-converting-warnings-to-errors-explicitly-via-managewarnings" class="section level3" number="0.0.1">
+<h3 number="0.0.1"><span class="header-section-number">0.0.1</span> (Potential Prerequisite) Converting warnings to errors explicitly via <code>manageWarnings()</code></h3>
+<p>Before getting into the specifics of error handling, there are often occasions where functions outside of the user’s control will return <code>warning</code> message that either border on (or should be treated as) error messages if they influence the veracity of the simulation results. Such examples may include models that appear to ‘converge’ but do so with non-nonsensical parameter estimates (e.g., negative variances, non-positive definite correlation matrices, maximum iterations reached in an numerical searching algorithm, etc). However, because such issues are non-fatal third-party software (i.e., functions not written by the developer of the simulation) may simply raise a <code>warning</code> message for further inspection, whereas in a Monte Carlo simulation experiment such issues should generally be treated as invalid (though their frequency of occurrence should still be tracked, as is the default in <code>SimDesign</code>).</p>
+<p>To resolve this issue, and to avoid using a more nuclear option such as setting <code>option(warn=2)</code> to treat <em>all</em> warnings as errors in the simulation, the function <code>manageWarnings()</code> can be used to explicit convert known warning message strings into errors that disrupt the code execution while allowing other warning messages to continue to be raised.</p>
+<p>For example, if a function utilized in a simulation was</p>
+<pre class="r"><code>myfun &lt;- function() {
+    if(sample(c(TRUE, FALSE), 1, prob = c(.1, .9)))
+        warning(&#39;This warning is serious&#39;)
+    if(sample(c(TRUE, FALSE), 1, prob = c(.5, .5)))
+        warning(&#39;This warning is no big deal&#39;)
+    return(1)
+}
+
+set.seed(1)
+out &lt;- myfun()
+
+set.seed(2)
+out &lt;- myfun()</code></pre>
+<pre><code>## Warning in myfun(): This warning is no big deal</code></pre>
+<pre class="r"><code>set.seed(7)
+out &lt;- myfun()</code></pre>
+<pre><code>## Warning in myfun(): This warning is serious</code></pre>
+<p>then whenever the serious warning message is raised it could be explicitly converted to an error using an internal <code>grepl()</code> test.</p>
+<pre class="r"><code>set.seed(1)
+out1 &lt;- manageWarnings(myfun(), 
+                        warning2error=&#39;This warning is serious&#39;)
+out1</code></pre>
+<pre><code>## [1] 1</code></pre>
+<pre class="r"><code>set.seed(2)
+out2 &lt;- manageWarnings(myfun(), 
+                        warning2error=&#39;This warning is serious&#39;)</code></pre>
+<pre><code>## Warning in myfun(): This warning is no big deal</code></pre>
+<pre class="r"><code>out2</code></pre>
+<pre><code>## [1] 1</code></pre>
+<pre class="r"><code>set.seed(7)
+out3 &lt;- manageWarnings(myfun(), 
+                        warning2error=&#39;This warning is serious&#39;)</code></pre>
+<pre><code>## Error:
+## ! This warning is serious</code></pre>
+<p>which now converts the previous warning message into an error message, thereby correctly disrupting the flow of the Monte Carlo simulation experiment and prompting a new call to <code>Generate()</code>. Of course, all warning and error messages are tallied in the resulting <code>runSimulation()</code> object, though now the serious warnings will be tallied as disruptive errors instead of warnings that continued normally.</p>
+</div>
+<div id="error-managing-workflow" class="section level1" number="1">
+<h1 number="1"><span class="header-section-number">1</span> Error Managing Workflow</h1>
+<div id="define-the-functions" class="section level2" number="1.1">
+<h2 number="1.1"><span class="header-section-number">1.1</span> Define the functions</h2>
 <p>As usual, define the functions of interest.</p>
 <pre class="r"><code>library(SimDesign)
 # SimFunctions(comments=FALSE)
@@ -1550,19 +1593,19 @@ Summarise &lt;- function(condition, results, fixed_objects) {
 }</code></pre>
 <p>The above simulation is just an example of how errors are tracked in <code>SimDesign</code>, as well as how to throw a manual error in case the data should be re-drawn based on the user’s decision (e.g., when a model converges, but fails to do so before some number of predefined iterations).</p>
 </div>
-<div id="run-the-simulation" class="section level1" number="2">
-<h1 number="2"><span class="header-section-number">2</span> Run the simulation</h1>
+<div id="run-the-simulation" class="section level2" number="1.2">
+<h2 number="1.2"><span class="header-section-number">1.2</span> Run the simulation</h2>
 <pre class="r"><code>result &lt;- runSimulation(Design, replications = 100, 
                        generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
 <pre class="r"><code>print(result)</code></pre>
 <pre><code>## # A tibble: 3 × 8
 ##       N     bias REPLICATIONS SIM_TIME       SEED COMPLETED      ERRORS WARNINGS
 ##   &lt;dbl&gt;    &lt;dbl&gt;        &lt;dbl&gt; &lt;chr&gt;         &lt;int&gt; &lt;chr&gt;           &lt;int&gt;    &lt;int&gt;
-## 1    10 0.061138          100 0.10s    1140350788 Mon Feb 23 19…     53       59
-## 2    20 0.014295          100 0.09s     312928385 Mon Feb 23 19…     52       60
-## 3    30 0.017927          100 0.08s     866248189 Mon Feb 23 19…     42       56</code></pre>
-<p>What you’ll immediately notice from this output object is that counts of the error and warning messages have been appended to the <code>result</code> object. This is useful to determine just how problematic the errors and warnings are based on their frequency alone. Furthermore, the specific frequency in which the errors/warnings occurred are also included for each design condition (here the <code>t.test.default()</code> error, where no inputs were supplied, occurred more often than the manually thrown error as well as the invalid-input error) after extracting and inspecting <code>SimExtract(results, what = &#39;errors&#39;)</code> and <code>SimExtract(results, what = &#39;warnings&#39;)</code>.</p>
-<pre class="r"><code>SimExtract(result, what = &#39;errors&#39;)</code></pre>
+## 1    10 0.061138          100 0.09s    1140350788 Tue Mar 31 00…     53       59
+## 2    20 0.014295          100 0.17s     312928385 Tue Mar 31 00…     52       60
+## 3    30 0.017927          100 0.08s     866248189 Tue Mar 31 00…     42       56</code></pre>
+<p>What you’ll immediately notice from this output object is that counts of the error and warning messages have been appended to the <code>result</code> object. This is useful to determine just how problematic the errors and warnings are based on their frequency alone. Furthermore, the specific frequency in which the errors/warnings occurred are also included for each design condition (here the <code>t.test.default()</code> error, where no inputs were supplied, occurred more often than the manually thrown error as well as the invalid-input error) after extracting and inspecting <code>SimErrors(result)</code> and <code>SimWarnings(result)</code>.</p>
+<pre class="r"><code>SimErrors(result)</code></pre>
 <pre><code>##    N ERROR:  Error in t.test.default(&quot;invalid&quot;) : not enough &#39;x&#39; observations\n
 ## 1 10                                                                         12
 ## 2 20                                                                          9
@@ -1575,84 +1618,78 @@ Summarise &lt;- function(condition, results, fixed_objects) {
 ## 1                            10
 ## 2                             5
 ## 3                             7</code></pre>
+<pre class="r"><code>SimWarnings(result)</code></pre>
+<pre><code>##    N WARNING:  This warning happens much more often
+## 1 10                                             49
+## 2 20                                             53
+## 3 30                                             44
+##   WARNING:  This warning happens rarely
+## 1                                    10
+## 2                                     7
+## 3                                    12</code></pre>
 <p>Finally, <code>SimDesign</code> has a built-in safety feature controlled by with <code>max_errors</code> argument to avoid getting stuck in infinite redrawing loops. By default, if more than 50 errors are consecutively returned then the simulation condition will be halted, and a warning message will be printed to the console indicating the last observed fatal error. These safety features are built-in because too many consecutive <code>stop()</code> calls generally indicates a major problem in the simulation code which should be fixed before continuing. However, when encountering fatal errors in a given simulation condition the remainder of the simulation experiment will still be executed as normal, where for the problematic conditions<code>NA</code> placeholders will be assigned to these rows in the final output object. This is so that the entire experiment does not unexpectedly terminate due to one or more problematic row conditions in <code>Design</code>, and instead these conditions can be inspected and debugged all at once at a later time. Of course, if inspecting the code directly, the simulation could be manually halted so that these terminal errors can be attended to immediately (e.g., using <code>Ctrl + c</code>, or clicking the ‘Stop’ icon in Rstudio).</p>
 </div>
-<div id="what-to-do-explicit-debugging" class="section level1" number="3">
-<h1 number="3"><span class="header-section-number">3</span> What to do (explicit debugging)</h1>
+</div>
+<div id="what-to-do" class="section level1" number="2">
+<h1 number="2"><span class="header-section-number">2</span> What to do?</h1>
+<p>When errors are raised the first step is to locate and potentially fix them if the issue affects the quality of the simulation experimenter. Note that not all ‘errors’ are problematic (e.g., some algorithms simply cannot converge under select empirical conditions, and this is worth noting), however in situations where the error was surprising, and potentially addressable (e.g., is simply a coding mistake), then various strategies can be taken moving forward.</p>
+<div id="explicit-debugging" class="section level2" number="2.1">
+<h2 number="2.1"><span class="header-section-number">2.1</span> Explicit debugging</h2>
 <p>If errors occur too often (but not in a fatal way) then the respective design conditions should either be extracted out of the simulation or further inspected to determine if they can be fixed (e.g., providing better starting values, increasing convergence criteria/number of iterations, etc). For instance, say that the fourth row of the <code>design</code> object raised a number of error messages that should be inspected further. One useful approach then would be to debug the 4th row on the instance that an error is raised, which can be achieved using the following:</p>
 <pre class="r"><code>runSimulation(..., debug = &#39;error-4&#39;)</code></pre>
 <p>The <code>error</code> flag is used to enter R’s debugger on the first instance of an error, while the <code>-4</code> indicates that only the 4th row of <code>design</code> should be evaluated. This is also one instance where changing warning messages into error messages (i.e., <code>runSimulation(..., extra_options = list(warnings_as_errors=TRUE))</code>) is particularly useful so that the state that generated a warning can be inspected directly. Note that similar arguments can be made for explicitly debugging functions in the generate-analyse-summarise chain (e.g., <code>debug = &#39;analyse-4&#39;</code>), though these are less useful for debugging (more useful for initial code design).</p>
-<div id="manual-debugging-via-try" class="section level2" number="3.1">
-<h2 number="3.1"><span class="header-section-number">3.1</span> Manual debugging via <code>try()</code></h2>
-<p>Failing the above approach, manually wrapping the problematic functions in a <code>try()</code> call. Adding the line <code>if(is(object, &#39;try-error&#39;)) browser()</code> will jump into the location/replication where the object unexpectedly witnessed, though admittedly this is more clunky approach than using <code>debug</code>. Nevertheless, jumping into the exact location where the error occurred, particularly in the case where an <code>analyse()</code> function is throwing multiple error messages, will greatly help you determine what exactly went wrong in the simulation state, allowing you to quickly locate and fix the issue.</p>
 </div>
-<div id="extracting-error-seeds-for-hard-to-find-bugs" class="section level2" number="3.2">
-<h2 number="3.2"><span class="header-section-number">3.2</span> Extracting error seeds for hard-to-find bugs</h2>
-<p>An alternative approach to locating errors in general is to use information stored within the <code>SimDesign</code> objects at the time of completion. By default, all <code>.Random.seed</code> states associated with errors are stored within the final object, and these can be extracted using the <code>SimExtract(..., what=&#39;error_seeds&#39;)</code> option. This function returns a <code>data.frame</code> object with each seed stored column-wise, where the associated error message is contained in the column name itself (and allowed to be coerced into a valid column name to make it easier to use the <code>$</code> operator). For example,</p>
-<pre class="r"><code>seeds &lt;- SimExtract(result, what = &#39;error_seeds&#39;)
-head(seeds[,1:3])</code></pre>
-<pre><code>## # A tibble: 6 × 3
-##   Design_row_1.1..Error.in.t.tes…¹ Design_row_1.2..Manu…² Design_row_1.3..Erro…³
-##                              &lt;int&gt;                  &lt;int&gt;                  &lt;int&gt;
-## 1                            10403                  10403                  10403
-## 2                              624                     21                     65
-## 3                       -159038368             -230613222             -230613222
-## 4                       1905303777              203707493              203707493
-## 5                       -371375826             1161141503             1161141503
-## 6                      -1012234281              549195142              549195142
-## # ℹ abbreviated names:
-## #   ¹​Design_row_1.1..Error.in.t.test.default.....argument..x..is.missing..with.no.default.,
-## #   ²​Design_row_1.2..Manual.error.thrown.,
-## #   ³​Design_row_1.3..Error.in.t.test.default.....argument..x..is.missing..with.no.default.</code></pre>
-<p>Given these seeds, replicating an exact error can be achieved by a) extracting a single column into an <code>integer</code> vector, and b) passing this vector to the <code>load_seed</code> input. For example, replicating the first error message can be achieved as follows, where it makes the most sense to immediately go into the debugging mode via the <code>debug</code> inputs.</p>
+<div id="manual-debugging-via-try" class="section level2" number="2.2">
+<h2 number="2.2"><span class="header-section-number">2.2</span> Manual debugging via <code>try()</code></h2>
+<p>Failing the above approach, manually wrapping the suspected problematic function(s) in <code>try()</code> calls can also work, though this may require some waiting if the errors are less frequent. Specifically, adding the line <code>if(is(object, &#39;try-error&#39;)) browser()</code> will jump into the location/replication where the object unexpectedly witnessed, though admittedly this is more clunky approach than using <code>debug</code>. Nevertheless, jumping into the exact instant when the error occurred, particularly in the case where an <code>analyse()</code> function is throwing multiple error messages, can help diagnose what exactly went wrong in the simulation state, thereby allowing you to quickly fix the issue.</p>
+</div>
+<div id="extracting-error-seeds-for-hard-to-find-bugs" class="section level2" number="2.3">
+<h2 number="2.3"><span class="header-section-number">2.3</span> Extracting error seeds for hard-to-find bugs</h2>
+<p>Finally, failing both approaches stored information can be used to locating and repeating the observed errors, which is particularly useful if the error raised is rare. By default, all <code>.Random.seed</code> states associated with errors are stored within the final object, and these can be extracted using the <code>SimErrors(..., seeds=TRUE)</code> option. This function returns a <code>tibble</code> object with each seed stored column-wise and as <code>list</code> elements, where the associated error message is contained in the column name itself (and allowed to be coerced into a valid column name to make it easier to use the <code>$</code> operator). For example,</p>
+<pre class="r"><code>eseeds &lt;- SimErrors(result, seeds = TRUE)
+eseeds</code></pre>
+<pre><code>## # A tibble: 3 × 2
+##       N SEEDS           
+##   &lt;dbl&gt; &lt;list&gt;          
+## 1    10 &lt;named list [3]&gt;
+## 2    20 &lt;named list [3]&gt;
+## 3    30 &lt;named list [3]&gt;</code></pre>
+<pre class="r"><code># list elements are named based on the error observed
+names(eseeds$SEEDS[[1]])</code></pre>
+<pre><code>## [1] &quot;Error in t test default     argument  x  is missing  with no default &quot;
+## [2] &quot;Manual error thrown &quot;                                                 
+## [3] &quot;Error in t test default  invalid     not enough  x  observations &quot;</code></pre>
+<pre class="r"><code># one of the seeds seed associated with a condition error (third unique error raised)
+eseeds$SEEDS[[1]][[3]][,1]</code></pre>
+<pre><code>## # A tibble: 626 × 1
+##    Design_row_1.11..Error.in.t.test.default..invalid.....not.enough..x..observ…¹
+##                                                                            &lt;int&gt;
+##  1                                                                         10403
+##  2                                                                           115
+##  3                                                                    2043326239
+##  4                                                                    -971754976
+##  5                                                                    -386998729
+##  6                                                                    1721252608
+##  7                                                                     230191164
+##  8                                                                     546351527
+##  9                                                                     910264940
+## 10                                                                   -1637379845
+## # ℹ 616 more rows
+## # ℹ abbreviated name:
+## #   ¹​Design_row_1.11..Error.in.t.test.default..invalid.....not.enough..x..observations.</code></pre>
+<p>Given the specific seed of interest, as well as the specific row condition that it is associated with, replicating an exact error can be achieved by passing this vector to the <code>load_seed</code> input. For example, replicating the first error message can be achieved as follows, where it makes the most sense to immediately go into the debugging mode via the <code>debug</code> inputs.</p>
 <p><strong>Note</strong>: It is important to manually select the correct <code>Design</code> row using this error extraction approach; otherwise, the seed will clearly not replicate the exact problem state.</p>
-<pre class="r"><code>picked_seed &lt;- seeds$Design_row_1.1..Error.in.t.test.default..invalid.....not.enough..x..observations.
+<pre class="r"><code>picked_seed &lt;- eseeds$SEEDS[[1]][[3]][,1]
 
 # debug analyse() for first row of Design object via debug=&#39;analyse-1&#39;
 runSimulation(Design, replications = 100, load_seed=picked_seed, debug=&#39;analyse-1&#39;,
-              generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
+              generate=Generate, analyse=Analyse, summarise=Summarise)
+
+# this is equivalent (not evaluated)
+# runSimulation(Design[1, ], replications = 100, load_seed=picked_seed, debug=&#39;analyse&#39;,
+#              generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
 <p>The <code>.Random.seed</code> state will be loaded at this exact state, and will always be repeated at this state as well (in case <code>c</code> is typed in the debugger, or somehow the error is harder to find while walking through the debug mode). Hence, users must type <code>Q</code> to exit the debugger after they have better understood the nature of the error message first-hand, after which the <code>load_seed</code> input should be removed.</p>
 </div>
-</div>
-<div id="converting-warings-to-errors-explicitly-via-managewarnings" class="section level1" number="4">
-<h1 number="4"><span class="header-section-number">4</span> Converting warings to errors explicitly via <code>manageWarnings()</code></h1>
-<p>On occasion functions will return <code>warning</code> message that either border on (or should be treated as) error messages if they influence the veracity of the simulation results. Such examples may include models that appear to ‘converge’ but do so with non-nonsensical parameter estimates (e.g., negative variances, non-positive definite correlation matrices, maximum iterations reached in an numerical searching algorithm, etc). However, because such issues are non-fatal third-party software (i.e., functions not written by the developer of the simulation) may simply raise a <code>warning</code> message for further inspection, whereas in a Monte Carlo simulation experiment such issues should generally be treated as invalid (though their frequency of occurrence should still be tracked, as is the default in <code>SimDesign</code>).</p>
-<p>To resolve this issue, and to avoid using a more nuclear option such as setting <code>option(warn=2)</code> to treat <em>all</em> warnings as errors in the simulation, the function <code>manageWarnings()</code> can be used to explicit convert known warning message strings into errors that disrupt the code execution while allowing other warning messages to continue to be raised.</p>
-<p>For example, if a function utilized in a simulation was</p>
-<pre class="r"><code>myfun &lt;- function() {
-    if(sample(c(TRUE, FALSE), 1, prob = c(.1, .9)))
-        warning(&#39;This warning is serious&#39;)
-    if(sample(c(TRUE, FALSE), 1, prob = c(.5, .5)))
-        warning(&#39;This warning is no big deal&#39;)
-    return(1)
-}
-
-set.seed(1)
-out &lt;- myfun()
-
-set.seed(2)
-out &lt;- myfun()</code></pre>
-<pre><code>## Warning in myfun(): This warning is no big deal</code></pre>
-<pre class="r"><code>set.seed(7)
-out &lt;- myfun()</code></pre>
-<pre><code>## Warning in myfun(): This warning is serious</code></pre>
-<p>then whenever the serious warning message is raised it could be explicitly converted to an error using an internal <code>grepl()</code> test.</p>
-<pre class="r"><code>set.seed(1)
-out1 &lt;- manageWarnings(myfun(), 
-                        warning2error=&#39;This warning is serious&#39;)
-out1</code></pre>
-<pre><code>## [1] 1</code></pre>
-<pre class="r"><code>set.seed(2)
-out2 &lt;- manageWarnings(myfun(), 
-                        warning2error=&#39;This warning is serious&#39;)</code></pre>
-<pre><code>## Warning in myfun(): This warning is no big deal</code></pre>
-<pre class="r"><code>out2</code></pre>
-<pre><code>## [1] 1</code></pre>
-<pre class="r"><code>set.seed(7)
-out3 &lt;- manageWarnings(myfun(), 
-                        warning2error=&#39;This warning is serious&#39;)</code></pre>
-<pre><code>## Error: This warning is serious</code></pre>
-<p>which now converts the previous warning message into an error message, thereby correctly disrupting the flow of the Monte Carlo simulation experiment and prompting a new call to <code>Generate()</code>. Of course, all warning and error messages are tallied in the resulting <code>runSimulation()</code> object, though now the serious warnings will be tallied as disruptive errors instead of warnings that continued normally.</p>
 </div>
 
 

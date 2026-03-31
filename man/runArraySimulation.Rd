@@ -63,12 +63,13 @@ according the SLURM scheduler}
 \item{addArrayInfo}{logical; should the array ID and original design row number
 be added to the \code{SimResults(...)} output?}
 
-\item{parallel}{logical; use parallel computations via the a "SOCK" cluster?
+\item{parallel}{logical; use parallel computations within the distributed arrays?
 Only useful when the instruction shell file requires more than 1 core
 (number of cores detected via \code{ncores}). For this application
 the random seeds further distributed using \code{\link[parallel]{nextRNGSubStream}}}
 
-\item{cl}{cluster definition. If omitted a "SOCK" cluster will be defined}
+\item{cl}{cluster definition. If omitted and the \code{parallel} package is used to
+define the cluster then a "SOCK" cluster will used}
 
 \item{ncores}{number of cores to use when \code{parallel=TRUE}. Note that
 the default uses 1 minus the number of available cores, therefore this
@@ -179,7 +180,7 @@ arrayID <- 1L
 res <- runArraySimulation(design=Design, replications=50,
                       generate=Generate, analyse=Analyse,
                       summarise=Summarise, arrayID=arrayID,
-                      iseed=iseed, filename='mysim') # saved as 'mysim-1.rds'
+                      iseed=iseed, filename='mysim') # saved as 'mysim-1'
 res
 SimResults(res) # condition and replication count stored
 
@@ -213,7 +214,7 @@ runArraySimulation(design=Design5, replications=10,
                    summarise=Summarise, iseed=iseed,
                    filename='mylongsim', arrayID=arrayID)
 
-res <- readRDS('mylongsim-14.rds')
+res <- SimRead('mylongsim-14.rds')
 res
 SimResults(res) # condition and replication count stored
 
@@ -246,7 +247,7 @@ dir('sim/')
 # check that all files saved (warnings will be raised if missing files)
 SimCheck('sim/')
 
-condition14 <- readRDS('sim/condition-14.rds')
+condition14 <- SimRead('sim/condition-14.rds')
 condition14
 SimResults(condition14)
 
@@ -297,7 +298,7 @@ if(FALSE){
 
 # note that all row conditions are still stored separately, though note that
 #  arrayID is now 2 instead
-condition14 <- readRDS('sim/condition-14.rds')
+condition14 <- SimRead('sim/condition-14.rds')
 condition14
 SimResults(condition14)
 
@@ -318,7 +319,7 @@ with the SimDesign Package. \code{The Quantitative Methods for Psychology, 16}(4
 }
 \seealso{
 \code{\link{runSimulation}}, \code{\link{expandDesign}},
-  \code{\link{genSeeds}}, \code{\link{SimCheck}},
+  \code{\link{genSeeds}}, \code{\link{SimCheck}}, \code{\link{SimRead}},
   \code{\link{SimCollect}}, \code{\link{getArrayID}}
 }
 \author{

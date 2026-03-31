@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-02-23" />
+<meta name="date" content="2026-03-31" />
 
 <title>Saving simulation results and state</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Saving simulation results and state</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-02-23</h4>
+<h4 class="date">2026-03-31</h4>
 
 </div>
 
@@ -1547,7 +1547,7 @@ res &lt;- runSimulation(Design, replications = 1000, save=TRUE, filename=&#39;my
 <p>Check that temporary file still exists.</p>
 <pre class="r"><code>files &lt;- dir()
 files[grepl(&#39;SIMDESIGN&#39;, files)]</code></pre>
-<pre><code>## [1] &quot;SIMDESIGN-TEMPFILE_cruncher.rds&quot;</code></pre>
+<pre><code>## [1] &quot;SIMDESIGN-TEMPFILE_cruncher&quot;</code></pre>
 <p>Notice here that the simulation stopped at 67% because the third design condition threw too many consecutive errors (this is a built-in fail-safe in <code>SimDesign</code>). To imitate a type of crash/power outage, <code>control = list(stop_on_fatal = TRUE)</code> input; otherwise, the simulation would continue normally over these terminal conditions though place <code>NA</code> placeholders for the terminal condition.</p>
 <p>After we fix this portion of the code the simulation can be restarted at the previous state and continue on as normal. Therefore, in the event of unforeseen program execution crashes no time is lost.</p>
 <pre class="r"><code>Analyse &lt;- function(condition, dat, fixed_objects) {
@@ -1596,9 +1596,9 @@ results</code></pre>
 dir &lt;- dir()
 directory &lt;- dir[grepl(&#39;SimDesign-results&#39;, dir)]
 dir(directory)</code></pre>
-<pre><code>## [1] &quot;results-row-1.rds&quot; &quot;results-row-2.rds&quot; &quot;results-row-3.rds&quot;</code></pre>
-<p>Here we can see that three <code>.rds</code> files have been saved to the folder with the computer node name and a prefixed <code>&#39;SimDesign-results&#39;</code> character string. Each <code>.rds</code> file contains the respective simulation results (including errors and warnings), which can be read in directly with <code>readRDS()</code>:</p>
-<pre class="r"><code>row1 &lt;- readRDS(paste0(directory, &#39;/results-row-1.rds&#39;))
+<pre><code>## [1] &quot;results-row-1&quot; &quot;results-row-2&quot; &quot;results-row-3&quot;</code></pre>
+<p>Here we can see that three files have been saved to the folder with the computer node name and a prefixed <code>&#39;SimDesign-results&#39;</code> character string. Each file contains the respective simulation results (including errors and warnings), which can be read in directly with <code>SimRead()</code>:</p>
+<pre class="r"><code>row1 &lt;- SimRead(paste0(directory, &#39;/results-row-1&#39;))
 str(row1)</code></pre>
 <pre><code>## List of 6
 ##  $ condition    : tibble [1 × 1] (S3: tbl_df/tbl/data.frame)
@@ -1611,7 +1611,9 @@ str(row1)</code></pre>
 ##  $ error_seeds  : NULL
 ##  $ warnings     : &#39;table&#39; int[0 (1d)] 
 ##   ..- attr(*, &quot;dimnames&quot;)=List of 1
-##   .. ..$ warnings: NULL
+##   .. ..$ : NULL
+##   .. ..- attr(*, &quot;spec&quot;)=Dotted pair list of 1
+##   .. .. ..$ names: chr &quot;warnings&quot;
 ##  $ warning_seeds: NULL</code></pre>
 <pre class="r"><code>row1$condition</code></pre>
 <pre><code>## # A tibble: 1 × 1
@@ -1645,7 +1647,7 @@ str(input)</code></pre>
 <div id="recommendations" class="section level1" number="4">
 <h1 number="4"><span class="header-section-number">4</span> Recommendations</h1>
 <p>My general recommendation when running simulations is to supply a <code>filename = &#39;some_simulation_name&#39;</code> when your simulation is finally ready for run time (particularly for simulations which take a long time to finish), and to leave the default <code>save = TRUE</code> and <code>store_results = TRUE</code> to track any temporary files in the event of unexpected crashes and to store the <code>results</code> objects for future inspection (should the need arise). As the aggregation of the simulation results is often what you are interested in then this approach will ensure that the results are stored in a succinct manner for later analyses. However, if RAM is suspected to be an issue as the simulation progresses then using <code>save_results = TRUE</code> is recommended to avoid memory-based storage issues.</p>
-<p>Note that for array simulations evaluated via <code>runArraySimulation()</code> the results will be stored within each respective <code>.rds</code> object using <code>store_results = TRUE</code> as files are independently saved on the assigned arrays, negating the implicit RAM issue that could arise when using <code>runSimulation()</code>.</p>
+<p>Note that for array simulations evaluated via <code>runArraySimulation()</code> the results will be stored within each respective object using <code>store_results = TRUE</code> as files are independently saved on the assigned arrays, negating the implicit RAM issue that could arise when using <code>runSimulation()</code>.</p>
 </div>
 
 

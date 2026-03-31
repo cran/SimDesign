@@ -1,6 +1,6 @@
-#' Function to extract extra information from SimDesign objects
+#' Extract extra information from SimDesign objects
 #'
-#' Function used to extract any error or warnings messages, the seeds associated
+#' Extracts any error or warnings messages, the seeds associated
 #' with any error or warning messages, and any analysis results that were stored in the
 #' final simulation object.
 #'
@@ -60,6 +60,8 @@
 #'
 #' @export
 #'
+#' @seealso \code{\link{SimErrors}}, \code{\link{SimWarnings}}
+#'
 #' @references
 #'
 #' Chalmers, R. P., & Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations
@@ -98,13 +100,13 @@
 #'                      generate=Generate, analyse=Analyse, summarise=Summarise)
 #' res
 #'
-#' SimExtract(res, what = 'errors')
-#' SimExtract(res, what = 'warnings')
+#' SimExtract(res, what = 'errors')     # see also SimErrors()
+#' SimExtract(res, what = 'warnings')   # see also SimWarnings()
 #' seeds <- SimExtract(res, what = 'error_seeds')
 #' seeds[,1:3]
 #'
 #' # replicate a specific error for debugging (type Q to exit debugger)
-#' res <- runSimulation(replications = 100, load_seed=seeds[,1], debug='analyse',
+#' res <- runSimulation(replications = 100, load_seed=seeds[,1], debug='analyse-1',
 #'                      generate=Generate, analyse=Analyse, summarise=Summarise)
 #'
 #'

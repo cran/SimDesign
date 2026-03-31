@@ -94,7 +94,7 @@ directory <- dir[grepl('SimDesign-results', dir)]
 dir(directory)
 
 ## -----------------------------------------------------------------------------
-row1 <- readRDS(paste0(directory, '/results-row-1.rds'))
+row1 <- SimRead(paste0(directory, '/results-row-1'))
 str(row1)
 
 row1$condition

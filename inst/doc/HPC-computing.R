@@ -51,7 +51,8 @@ print(Design300, show.IDs = TRUE)
 rep_target <- 10000
 
 # replications per row in Design300
-replications <- rep(rep_target  / rc, nrow(Design300))
+replications <- expandReplications(rep_target, repeat_conditions = rc)
+replications
 
 ## -----------------------------------------------------------------------------
 rc <- c(100, 100, 1000)
@@ -59,8 +60,9 @@ DesignUnbalanced <- expandDesign(Design, repeat_conditions = rc)
 DesignUnbalanced
 
 rep_target <- 10000
-replicationsUnbalanced <- rep(rep_target / rc, times = rc)
+replicationsUnbalanced <- expandReplications(rep_target, rc)
 head(replicationsUnbalanced)
+tail(replicationsUnbalanced)
 table(replicationsUnbalanced)
 
 ## -----------------------------------------------------------------------------
@@ -118,7 +120,7 @@ iseed <- 1276149341
 # Design300 <- expandDesign(Design, repeat_conditions = rc)
 # 
 # rep_target <- 10000
-# replications <- rep(rep_target / rc, nrow(Design300))
+# replications <- expandReplications(rep_target, repeat_conditions = rc)
 # 
 # # genSeeds() # do this once on the main node/home computer, and store the number!
 # iseed <- 1276149341

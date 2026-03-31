@@ -1,6 +1,6 @@
 #' One Dimensional Root (Zero) Finding in Simulation Experiments
 #'
-#' Function provides a stochastic root-finding approach to solve
+#' Provides a stochastic root-finding approach to solve
 #' specific quantities in simulation experiments (e.g., solving for a specific
 #' sample size to meet a target power rate) using the
 #' Probablistic Bisection Algorithm with Bolstering and Interpolations
@@ -628,7 +628,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     tmpfilename <- paste0('SIMSOLVE-TEMPFILE_', compname, '.rds')
     start <- 1L
     if(resume && file.exists(tmpfilename)){
-        roots <- readRDS(tmpfilename)
+        roots <- SimRead(tmpfilename)
         start <- min(which(sapply(roots, is.null)))
         if(verbose)
             message(paste0('\nContinuing at design row ', start,

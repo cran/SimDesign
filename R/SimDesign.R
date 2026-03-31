@@ -25,6 +25,7 @@
 #' @author Phil Chalmers \email{rphilip.chalmers@@gmail.com}
 #' @import methods parallel stats
 #' @importFrom sessioninfo session_info
+#' @importFrom mirai make_cluster stop_cluster
 #' @importFrom codetools findGlobals
 #' @importFrom parallelly availableCores
 #' @importFrom graphics abline
@@ -35,6 +36,7 @@
 #' @importFrom future.apply future_lapply
 #' @importFrom progressr progressor
 #' @importFrom beepr beep
+#' @importFrom qs2 qd_save qd_read
 # @importFrom robustbase glmrob
 #' @importFrom utils recover packageVersion head tail capture.output object.size sessionInfo
 #' @keywords package
@@ -55,7 +57,7 @@ NULL
 #' Example results from the Brown and Forsythe (1974) article on robust estimators for
 #' variance ratio tests. Statistical tests are organized by columns and the unique design conditions
 #' are organized by rows. See \code{\link{BF_sim_alternative}} for an alternative form of the same
-#' simulation. Code for this simulation is available of the wiki
+#' simulation. Code for this simulation is available on the Github wiki
 #' (\url{https://github.com/philchalmers/SimDesign/wiki}).
 #'
 #' @name BF_sim
