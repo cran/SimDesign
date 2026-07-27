@@ -60,8 +60,13 @@
 #'
 #' @param discrete logical; include summary statistics for \code{discrete}
 #'  variables only? If \code{TRUE} then only count and proportion
-#'  information for the discrete variables will be returned. For greater flexibility
+#'  information for the discrete variables will be returned, and \code{by_group} will automatically
+#'  be set to \code{TRUE}. For greater flexibility
 #'  in creating cross-tabulated count/proportion information see \code{\link{xtabs}}
+#'
+#' @param by_group logical; when \code{group_by()} were used to define the conditioning levels,
+#'   should the output from \code{by()} be organized by these group levels or by variable
+#'   names? Only applicable when more than one variable is being described
 #'
 #' @importFrom e1071 skewness kurtosis
 #'
@@ -91,21 +96,23 @@
 #' fmtcars |> descript()               # factors/discrete vars omitted
 #' fmtcars |> descript(discrete=TRUE)  # discrete variables only
 #'
-#' # for discrete variables, xtabs() is generally nicer as cross-tabs can
-#' # be specified explicitly (though can be cumbersome)
-#' xtabs(~ am, fmtcars)
-#' xtabs(~ am, fmtcars) |> prop.table()
-#' xtabs(~ am + cyl + vs, fmtcars)
-#' xtabs(~ am + cyl + vs, fmtcars) |> prop.table()
-#'
 #' # usual pipe chaining
 #' fmtcars |> select(mpg, wt) |> descript()
 #' fmtcars |> subset(mpg > 20) |> select(mpg, wt) |> descript()
 #'
-#' # conditioning with group_by()
+#' # conditioning with group_by(), printing across each variable
 #' fmtcars |> group_by(cyl) |> descript()
 #' fmtcars |> group_by(cyl, am) |> descript()
 #' fmtcars |> group_by(cyl, am) |> select(mpg, wt) |> descript()
+#'
+#' # same, but formatting output by group instead of VARIABLE
+#' fmtcars |> group_by(cyl) |> descript(by_group=TRUE)
+#'
+#' # discrete variables also work with group_by()
+#' fmtcars |> descript(discrete=TRUE)
+#' fmtcars |> group_by(cyl) |> descript(discrete=TRUE)
+#' fmtcars |> group_by(am) |> descript(discrete=TRUE)
+#' fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 #'
 #' # with single variables, typical dplyr::summarise() output returned
 #' fmtcars |> select(mpg) |> descript()
@@ -114,7 +121,10 @@
 #'
 #' # if you want a tibble from the list of information instead
 #' fmtcars |> group_by(cyl) |> descript(collapse=TRUE)
+#' fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARS)
 #' fmtcars |> group_by(am, cyl) |> select(mpg, wt) |> descript(collapse=TRUE)
+#' fmtcars |> group_by(am, cyl) |> select(mpg, wt) |>
+#'   descript(collapse=TRUE) |> arrange(VARS)
 #'
 #' # post-extraction (if you don't mind doing the extra computations
 #' #   and extracting afterword)
@@ -124,12 +134,6 @@
 #' fmtcars |> group_by(cyl, am) |> descript() |> select(n, mean)
 #' fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |>
 #'   select(cyl, VARS, n, mean)
-#'
-#' # discrete variables also work with group_by(), though again
-#' #  xtabs() is generally more flexible
-#' fmtcars |> group_by(cyl) |> descript(discrete=TRUE)
-#' fmtcars |> group_by(am) |> descript(discrete=TRUE)
-#' fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 #'
 #' # only compute a subset of summary statistics
 #' funs <- get_descriptFuns()
@@ -142,18 +146,58 @@
 #'            median= \(x) median(x, na.rm=TRUE))
 #' fmtcars |> descript(funs=funs2)
 #'
-descript <- function(df, funs=get_descriptFuns(), discrete=FALSE, collapse=FALSE)
+descript <- function(df, funs=get_descriptFuns(),
+                     by_group=FALSE, discrete=FALSE, collapse=FALSE)
 {
 	discrete.fun <- function(x){
 		tab <- table(x, useNA = "ifany")
-		ret <- data.frame(values=factor(names(tab)),
-						  count=as.integer(tab), proportion=as.numeric(prop.table(tab))) |>
-			dplyr::as_tibble()
+		ret <- data.frame(count=as.integer(tab),
+		                  proportion=as.numeric(prop.table(tab)))
+		nms <- names(tab)
+		nms[is.na(nms)] <- '<NA>'
+		rownames(ret) <- factor(nms)
 		ret
 	}
 
 	if(!is.data.frame(suppressMessages(df)))
 		df <- as.data.frame(df)
+
+	if(collapse || discrete) by_group <- TRUE
+
+	if(length(dplyr::group_keys(df)) && discrete){
+	    groupkeys <- na.omit(dplyr::group_keys(df))
+	    gnames <- colnames(groupkeys)
+	    vars <- colnames(df)
+	    vars <- vars[!(vars %in% colnames(groupkeys)) & sapply(df, is.factor)]
+	    ret <- lapply(vars, \(x){
+	        form <- sprintf("~ %s + %s", x, paste0(gnames, collapse='+'))
+	        xtab <- xtabs(as.formula(form), data = df)
+	        list(count=xtab, proportions=round(prop.table(xtab),3))
+	    })
+	    attr(ret, 'dim') <- length(vars)
+	    attr(ret, 'dimnames') <- list(VARIABLE=paste0(vars, '\n'))
+	    class(ret) <- c('bybye', 'by')
+	    return(ret)
+
+	}
+
+	if(length(dplyr::group_keys(df)) && !by_group){
+	    groupkeys <- na.omit(dplyr::group_keys(df))
+	    vars <- colnames(df)
+	    vars <- vars[!(vars %in% colnames(groupkeys)) & !sapply(df, is.factor)]
+	    if(length(vars) > 1){
+	        ret <- vector('list', length(vars))
+	        names(ret) <- vars
+	        for(i in 1:length(vars)){
+	            df0 <- df[c(colnames(groupkeys), vars[i])]
+	            ret[[i]] <- descript(df0, funs=funs, discrete=discrete, by_group=TRUE)
+	        }
+	        attr(ret, 'dim') <- length(vars)
+	        attr(ret, 'dimnames') <- list(VARIABLE=paste0(vars, '\n'))
+	        class(ret) <- c('bybye', 'by')
+	        return(ret)
+	    }
+	}
 
 	if(length(dplyr::group_keys(df))){
 	    groupkeys <- na.omit(dplyr::group_keys(df))
@@ -219,6 +263,9 @@ descript <- function(df, funs=get_descriptFuns(), discrete=FALSE, collapse=FALSE
 	} else {
 		ret <- retfull
 		names(ret) <- colnames(df)
+		class(ret) <- 'bybye'
+		attr(ret, 'dim') <- length(ret)
+		attr(ret, 'dimnames') <- list(VARIABLE = paste0(colnames(df), '\n'))
 	}
 	ret
 }
@@ -276,3 +323,7 @@ dplyr::select
 #' @export
 #' @importFrom dplyr group_by
 dplyr::group_by
+
+#' @export
+#' @importFrom dplyr arrange
+dplyr::arrange

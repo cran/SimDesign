@@ -312,6 +312,69 @@ nc <- function(..., use.names=FALSE, error.on.duplicate = TRUE){
     ret
 }
 
+#' Check whether package versions are as expected
+#'
+#' Check if a specific version of a package is installed, and throw an error if not what was
+#' anticipated. Particularly useful when submitting jobs to cluster compute nodes where
+#' package versions may be been updated inadvertently.
+#'
+#' @param ... character vectors indicating package and version to check,
+#'   of the form \code{"package OPERATOR version"}, where
+#'   \code{"OPERATOR"} is one of R's logical expressions (e.g., \code{"dplyr == 1.2.1"}).
+#'   Can contain one or more expressions to evaluate
+#'
+#' @return invisible return of the package names as a character vector
+#'
+#' @export
+#'
+#' @examples
+#'
+#' \dontrun{
+#'
+#'   CheckPackages('dplyr == 1.2.1') # fails if not exact version
+#'   CheckPackages('dplyr <= 1.2.1') # fails if not equal to or less than
+#'   CheckPackages('dplyr >= 1.2.1') # allows specific version or higher
+#'
+#'   CheckPackages('dplyr <= 1.2.1', 'mirt >= 1.45.1')  # multiple checks
+#'
+#' }
+CheckPackages <- function(...){
+    packageVersion <- list(...)
+    pack.out <- sapply(packageVersion, \(pack){
+        pack <- gsub(" ", "", pack, fixed = TRUE)
+        if(grepl('==', pack, fixed=TRUE)){
+            split <- strsplit(pack, "==", fixed = TRUE)[[1]]
+            if(!package_version(packageVersion(split[1])) == split[2])
+                stop(sprintf("%s version is not equal to %s", split[1], split[2]),
+                     call.=FALSE)
+        } else if(grepl('>', pack, fixed=TRUE)){
+            if(grepl('>=', pack, fixed=TRUE)){
+                split <- strsplit(pack, ">=", fixed = TRUE)[[1]]
+                if(!package_version(packageVersion(split[1])) >= split[2])
+                    stop(sprintf("%s version is not greater than or equal to %s", split[1], split[2]),
+                         call.=FALSE)
+            } else {
+                split <- strsplit(pack, ">", fixed = TRUE)[[1]]
+                if(!package_version(packageVersion(split[1])) > split[2])
+                    stop(sprintf("%s version is not greater than %s", split[1], split[2]), call.=FALSE)
+            }
+        } else if(grepl('<', pack, fixed=TRUE)){
+            if(grepl('<=', pack, fixed=TRUE)){
+                split <- strsplit(pack, "<=", fixed = TRUE)[[1]]
+                if(!package_version(packageVersion(split[1])) <= split[2])
+                    stop(sprintf("%s version is not less than or equal to %s", split[1], split[2]),
+                         call.=FALSE)
+            } else {
+                split <- strsplit(pack, "<", fixed = TRUE)[[1]]
+                if(!package_version(packageVersion(split[1])) < split[2])
+                    stop(sprintf("%s version is not less than %s", split[1], split[2]), call.=FALSE)
+            }
+        } else stop('package specification is malformed')
+        split[1]
+    })
+    invisible(pack.out)
+}
+
 isList <- function(x) !is.data.frame(x) && is.list(x)
 
 reduceTable <- function(tab){
@@ -329,8 +392,11 @@ reduceTable <- function(tab){
 }
 
 sim_results_check <- function(sim_results, return_list = FALSE){
-    if(is(sim_results, 'try-error'))
-        stop(c("Summarise() should not throw errors. Message was:\n    ", sim_results), call.=FALSE)
+    if(is(sim_results, 'try-error')){
+        warning(c("Summarise() should not throw errors; please inspect. \nError raised:\n    ",
+                  sim_results), call.=FALSE)
+        return(c(SUMMARISE_ERROR=NA))
+    }
     if(is.data.frame(sim_results) || is.matrix(sim_results)){
         if(nrow(sim_results) > 1L){
             sim_results <- list(sim_results)
@@ -678,7 +744,7 @@ pickReps <- function(replications, iter){
 }
 
 set_seed <- function(seed){
-    if(is.list(seed)) .Random.seed <- seed[[1L]]
+    if(is.list(seed)) .GlobalEnv$.Random.seed <- seed[[1L]]
     else set.seed(seed)
     invisible(NULL)
 }
@@ -900,8 +966,9 @@ genSeeds <- function(design = 1L, iseed = NULL, arrayID = NULL, old.seeds = NULL
 #' timeFormater("4:30:30", output = 'hour')
 #'
 #' # numeric input is understood as minutes
-#' timeFormater(42)               # seconds
-#' timeFormater(42, output='min') # minutes
+#' timeFormater(42)                            # output in seconds
+#' timeFormater(42, input='sec', output='min') # input in sec, output in min
+#' timeFormater(42, output='min')              # in-and-output in minutes
 #'
 #' # convert numeric inputs to SBATCH format
 #' timeFormater(60, output='SBATCH')
@@ -920,7 +987,12 @@ timeFormater <- function(time, output='sec', input = 'min', sround=floor){
         stopifnot(is.numeric(time))
         return(time2SBATCH(time, input=input, sround=sround))
     }
-    if(!is.character(time)) time <- as.character(time)
+    if(!is.character(time)){
+        if(input == 'sec') time <- time / 60
+        if(input == 'hour') time <- time * 60
+        if(input == 'day') time <- time * 60 * 24
+        time <- as.character(time)
+    }
     stopifnot(length(time) == 1L && length(output) == 1L)
     stopifnot(output %in% c('sec', 'min', 'hour', 'day'))
     time <- sbatch_time2sec(time)
@@ -941,7 +1013,10 @@ time2SBATCH <- function(time, input, sround){
     hours <- floor(remainder / 3600)
     remainder <- remainder - hours * 3600
     minutes <- floor(remainder / 60)
-    seconds <- sround(remainder - minutes * 60)
+    seconds <- as.character(sround(remainder - minutes * 60))
+    minutes <- as.character(minutes)
+    if(nchar(seconds) == 1) seconds <- paste0('0', seconds)
+    if(nchar(minutes) == 1) minutes <- paste0('0', minutes)
     ret <- sprintf('%s:%s:%s', hours, minutes, seconds)
     if(days > 0)
         ret <- paste0(days, '-', ret)
@@ -976,7 +1051,9 @@ sbatch_time2sec <- function(time){
         splt <- as.numeric(strsplit(time, ":")[[1L]])
         time_vec[2L:4L] <- splt
         sum(c(86400, 3600, 60, 1) * time_vec)   # c(24*60*60, 60*60, 60, 1)
-    } else time
+    } else {
+        time
+    }
     ret
 }
 

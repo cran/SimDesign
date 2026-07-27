@@ -1,5 +1,32 @@
 # NEWS file for SimDesign
 
+## Changes in SimDesign 2.26
+
+- `verbose` option in `runArraySimulation()` now prints extract QOL information
+  about SLURM clusters (e.g., requested RAM, cores, IDs, etc), and about
+  the indexed information from the `arrayID`
+
+- More forgiving behavior when `Summarise()` fails for unexpected reasons. A 
+  placeholder is now returned instead with a suitable error message
+
+- Added `CheckPackages()` to evaluate whether package versions are as expected.
+  This is also now used in `runSimulation(..., packages)`, when applicable,
+  to ensure package version pass sanity checks before code execution
+
+- Fixed a bug where list-valued `generate`/`analyse` definitions failed on
+  parallel workers, terminating with `object 'GENERATE_FUNCTIONS' not found`
+  or `object 'ANALYSE_FUNCTIONS' not found` when  `parallel = "future"` . 
+  The `future` worker function is now wrapped to restore the captured function 
+  lists before each replication, and `GENERATE_FUNCTIONS` is included 
+  in the socket cluster export
+
+- Fixed a bug where list-based (L'Ecuyer-CMRG) seeds were not applied on the
+  serial (non-parallel) execution path, causing `runArraySimulation(..., iseed)`
+  and `runSimulation(seed = <genSeeds() list>)` to be non-reproducible when
+  `parallel = FALSE`. The internal `set_seed()` helper was assigning
+  `.Random.seed` to its local frame rather than `.GlobalEnv`, so the RNG state
+  was silently discarded. The parallel path was unaffected
+
 ## Changes in SimDesign 2.25
 
 - `SimErrors()` and `SimWarnings()`  functions added to better track and 

@@ -231,7 +231,7 @@ replications_left <- rep(replications_missed/rc, each=rc)
 table(replications_left)
 
 # new total design and replication objects
-Design_total <- rbindDesign(Design300, Design_left, keep.IDs=TRUE)
+Design_total <- rbind(Design300, Design_left, keep.IDs=TRUE)
 nrow(Design_total)
 print(Design_total, show.IDs = TRUE)
 replications_total <- c(replications, replications_left)

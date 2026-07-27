@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-03-31" />
+<meta name="date" content="2026-07-27" />
 
 <title>Exporting objects and functions from the workspace</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Exporting objects and functions from the workspace</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-03-31</h4>
+<h4 class="date">2026-07-27</h4>
 
 </div>
 
@@ -1600,9 +1600,9 @@ res</code></pre>
 <pre><code>## # A tibble: 3 × 6
 ##       N     p REPLICATIONS SIM_TIME       SEED COMPLETED               
 ##   &lt;dbl&gt; &lt;dbl&gt;        &lt;dbl&gt; &lt;chr&gt;         &lt;int&gt; &lt;chr&gt;                   
-## 1    10 0.044         1000 0.40s     488349520 Tue Mar 31 00:28:24 2026
-## 2    20 0.06          1000 0.39s     469344150 Tue Mar 31 00:28:24 2026
-## 3    30 0.054         1000 0.40s    1550099436 Tue Mar 31 00:28:25 2026</code></pre>
+## 1    10 0.044         1000 0.41s     488349520 Mon Jul 27 16:17:07 2026
+## 2    20 0.06          1000 0.42s     469344150 Mon Jul 27 16:17:08 2026
+## 3    30 0.054         1000 0.39s    1550099436 Mon Jul 27 16:17:08 2026</code></pre>
 <p>By placing objects in a list and passing this to <code>fixed_objects</code>, the objects are safely exported to all relevant functions. Furthermore, running this code in parallel will also be valid as a consequence (see below) because all objects are properly exported to each core.</p>
 <pre class="r"><code>res &lt;- runSimulation(Design, replications, verbose=FALSE, fixed_objects=fixed_objects,
                      generate=Generate, analyse=Analyse, summarise=Summarise, debug=&#39;none&#39;,

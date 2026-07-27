@@ -23,7 +23,7 @@ runSimulation(
   store_results = TRUE,
   save_results = FALSE,
   parallel = FALSE,
-  ncores = parallelly::availableCores(omit = 1L),
+  ncores = min(parallelly::availableCores(omit = 1L), replications),
   cl = NULL,
   notification = "none",
   notifier = NULL,
@@ -40,7 +40,7 @@ runSimulation(
   control = list(),
   not_parallel = NULL,
   progress = TRUE,
-  verbose = interactive()
+  verbose = TRUE
 )
 
 \method{summary}{SimDesign}(object, ...)
@@ -172,14 +172,18 @@ common design matrix for linear regression models), or simply control
 constant global elements (e.g., a constant for sample size)}
 
 \item{packages}{a character vector of external packages to be used during the simulation (e.g.,
-\code{c('MASS', 'extraDistr', 'simsem')} ). Use this input when running code in
-parallel to use non-standard functions from additional packages. Note that any previously attached
-packages explicitly loaded via \code{\link{library}} or \code{\link{require}}
-will be automatically added to this list, provided that they are visible
-in the \code{otherPkgs} element
-from \code{\link[utils]{sessionInfo}}. Alternatively, functions can be called
-explicitly without attaching the package with the \code{::} operator
-(e.g., \code{extraDistr::rgumbel()})}
+  \code{c('MASS', 'extraDistr', 'simsem')}), though if a logical operator is detected will be passed to
+  \code{\link{CheckPackages}} as well to ensure that the strong  package version dependencies are
+  verified before executing the code (e.g., \code{c('MASS >= 7.3.65', 'extraDistr == 1.10.0.4')}).
+
+  Use this input when running code in
+  parallel to use non-standard functions from additional packages. Note that any previously attached
+  packages explicitly loaded via \code{\link{library}} or \code{\link{require}}
+  will be automatically added to this list, provided that they are visible
+  in the \code{otherPkgs} element
+  from \code{\link[utils]{sessionInfo}}. Alternatively, functions can be called
+  explicitly without attaching the package with the \code{::} operator
+  (e.g., \code{extraDistr::rgumbel()})}
 
 \item{filename}{(optional) the name of the \code{.rds} file to save the final
 simulation results to. If the extension
@@ -318,7 +322,8 @@ extracted using \code{SimExtract(res, 'prepare_error_seed')}. Default is \code{N
   computing plan when the jobs are completed}
 
 \item{ncores}{number of cores to be used in parallel execution (ignored if using the
-\code{\link[future]{future}} package approach). Default uses all available minus 1}
+\code{\link[future]{future}} package approach). Default uses all available minus 1
+or \code{replications}, whichever is smaller}
 
 \item{cl}{cluster object defined by \code{\link{makeCluster}} used to run code in parallel
   (ignored if using the \code{\link[future]{future}} package approach).
@@ -471,7 +476,8 @@ in the simulation}
 
     \item{\code{use_mirai}}{logical (default is \code{TRUE}); when defining the \code{cl}
       object internally, should the cluster object be built using \code{mirai} or \code{parallel}?
-      Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25}
+      Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25. Note that
+      if \code{mirai} is not available then the \code{parallel} package will be used by default instead}
 
     \item{\code{stop_on_fatal}}{logical (default is \code{FALSE}); should the simulation be
       terminated immediately when
@@ -624,8 +630,7 @@ text-based progress updates that are visible in log files.
 This is useful when simulations conditions take a long time to run (see also the
 \code{notification} argument). Default is \code{TRUE}}
 
-\item{verbose}{logical; print messages to the R console? Default is \code{TRUE} when
-in interactive mode}
+\item{verbose}{logical; print messages to the R console? Default is \code{TRUE}}
 
 \item{object}{SimDesign object returned from \code{\link{runSimulation}}}
 

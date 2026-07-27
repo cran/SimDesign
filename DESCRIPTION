@@ -1,6 +1,6 @@
 Package: SimDesign
 Title: Structure for Organizing Monte Carlo Simulation Designs
-Version: 2.25
+Version: 2.26
 Authors@R: c(person("Phil", "Chalmers", email = "rphilip.chalmers@gmail.com", role = c("aut", "cre"),
                     comment = c(ORCID="0000-0001-5332-2810")),
              person("Matthew", "Sigal", role = c("ctb")),
@@ -21,20 +21,20 @@ Description: Provides tools to safely and efficiently organize and execute
 VignetteBuilder: knitr
 Depends: R (>= 4.1.0)
 Imports: methods, testthat, parallel, parallelly, dplyr, sessioninfo,
-        beepr, pbapply (>= 1.3-0), mirai, future, future.apply,
-        progressr, R.utils, codetools, clipr, e1071, qs2, stats
+        beepr, pbapply (>= 1.3-0), future, future.apply, progressr,
+        R.utils, codetools, clipr, e1071, qs2, stats
 Suggests: snow, knitr, ggplot2, tidyr, purrr, shiny, copula,
         extraDistr, renv, cli, job, future.batchtools, FrF2, rmarkdown,
-        RPushbullet, httr
+        RPushbullet, mirai, httr
 License: GPL (>= 2)
 ByteCompile: yes
 LazyData: true
 URL: http://philchalmers.github.io/SimDesign/,
         https://github.com/philchalmers/SimDesign/wiki
-RoxygenNote: 7.3.3
 Encoding: UTF-8
+Config/roxygen2/version: 8.0.0
 NeedsCompilation: no
-Packaged: 2026-03-31 00:29:18 UTC; phil
+Packaged: 2026-07-27 16:17:24 UTC; phil
 Author: Phil Chalmers [aut, cre] (ORCID:
     <https://orcid.org/0000-0001-5332-2810>),
   Matthew Sigal [ctb],
@@ -43,4 +43,4 @@ Author: Phil Chalmers [aut, cre] (ORCID:
   Moritz Ketzer [ctb]
 Maintainer: Phil Chalmers <rphilip.chalmers@gmail.com>
 Repository: CRAN
-Date/Publication: 2026-03-31 05:10:37 UTC
+Date/Publication: 2026-07-27 17:10:15 UTC

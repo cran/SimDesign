@@ -166,6 +166,42 @@ test_that('SimDesign', {
     plan(sequential)
     detach("package:future")
 
+    # list tests
+    listGen_a <- function(condition, fixed_objects) data.frame(y = rnorm(condition$n))
+    listGen_b <- function(condition, fixed_objects) data.frame(y = rnorm(condition$n))
+    listGenerate <- function(condition, fixed_objects) data.frame(y = rnorm(condition$n))
+    listAnalyse_m <- function(condition, dat, fixed_objects) c(m = mean(dat$y))
+    listAnalyse_s <- function(condition, dat, fixed_objects) c(s = sd(dat$y))
+    listSummarise <- function(condition, results, fixed_objects) colMeans(results)
+    listDesign <- createDesign(n = c(30, 60))
+
+    # list-valued generate
+    out <- runSimulation(listDesign, replications = 4,
+                      generate = list(G1 = listGen_a, G2 = listGen_b),
+                      analyse = listAnalyse_m, summarise = listSummarise,
+                      verbose = FALSE)
+
+    expect_true("m" %in% names(out))
+    expect_true(ncol(out) == 6)
+
+    out2 <- runSimulation(listDesign, replications = 4, parallel=TRUE, ncores = 2,
+                                generate = list(G1 = listGen_a, G2 = listGen_b),
+                                analyse = listAnalyse_m, summarise = listSummarise,
+                                verbose = FALSE)
+    expect_true("m" %in% names(out2))
+    expect_true(ncol(out2) == 6)
+
+    suppressPackageStartupMessages(suppressWarnings(library(future)))
+    plan(multisession, workers = 2L)
+    res <- runSimulation(listDesign, replications = 4, parallel='future',
+                                 generate = list(G1 = listGen_a, G2 = listGen_b),
+                                 analyse = listAnalyse_m, summarise = listSummarise,
+                                 verbose = FALSE)
+    expect_true("m" %in% names(out))
+    expect_true(ncol(out) == 6)
+    plan(sequential)
+    detach("package:future")
+
     Final <- runSimulation(Design, generate=mysim, analyse=mycompute, summarise=mycollect,
                            replications = 2, parallel=FALSE, save=FALSE, verbose = FALSE,
                            store_results = TRUE)
@@ -335,10 +371,14 @@ test_that('SimDesign', {
                              parallel=FALSE, save=FALSE, verbose = FALSE,
                              control = list(warnings_as_errors=TRUE))
     expect_true(any(grepl('ERROR', names(results))))
-    results <- runSimulation(Design, replications = 3, packages = 'extraDistr',
+    results <- runSimulation(Design, replications = 3, packages = 'extraDistr >= 1.10.0.3',
                   generate=mygenerate, analyse=mycompute, summarise=mycollect,
                   parallel=TRUE, ncores=2L, save=FALSE, verbose = FALSE)
     expect_true(any(grepl('WARNING', names(results))))
+    expect_error(runSimulation(Design, replications = 3, packages = 'extraDistr <= 1.10.0.3',
+                             generate=mygenerate, analyse=mycompute, summarise=mycollect,
+                             parallel=FALSE, save=FALSE, verbose = FALSE))
+
 
     # permissible warnings
     fn1 <- function(){
@@ -753,13 +793,13 @@ test_that('SimDesign', {
     Design3 <- createDesign(N = c(40, 50),
                             SD = c(1, 2, 3))
 
-    bDesign <- rbindDesign(Design, Design2, Design3)
+    bDesign <- rbind(Design, Design2, Design3)
     expect_equal(attr(bDesign, 'Design.ID'), 1:nrow(bDesign))
 
-    bDesign <- rbindDesign(Design3, Design2, Design)
+    bDesign <- rbind(Design3, Design2, Design)
     expect_equal(attr(bDesign, 'Design.ID'), 1:nrow(bDesign))
 
-    bDesign <- rbindDesign(Design3, Design2, Design, keep.IDs=TRUE)
+    bDesign <- rbind(Design3, Design2, Design, keep.IDs=TRUE)
     expect_equal(attr(bDesign, 'Design.ID'), c(1:6, 1:3, 1:6))
 
 })

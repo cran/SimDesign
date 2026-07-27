@@ -19,7 +19,7 @@ runArraySimulation(
   ncores = parallelly::availableCores(omit = 1L),
   save_details = list(),
   control = list(),
-  verbose = interactive()
+  verbose = TRUE
 )
 }
 \arguments{
@@ -105,9 +105,9 @@ See \code{\link{runSimulation}}}
   available. Default applies no memory limit}
 
 \item{verbose}{logical; pass a verbose flag to \code{\link{runSimulation}}.
-Unlike \code{\link{runSimulation}} this is set to FALSE during interactive
-sessions, though set to TRUE when non-interactive and information about the
-session itself should be stored (e.g., in SLURM \code{.out} files)}
+Unlike \code{\link{runSimulation}} this is set to TRUE during interactive
+sessions to collect passive information about the
+session itself (e.g., in SLURM \code{.out} files)}
 }
 \description{
 This function has the same purpose as \code{\link{runSimulation}}, however
@@ -141,6 +141,11 @@ on the HPC cluster (e.g., approximately 90% of this time or less, though
 depends on how long, and how variable, each replication is). Simulations with missing
 replications should submit a new set of jobs at a later time
 to collect the missing information.
+
+Note that because a large number of files may be stored by this function it is recommended
+to change the working directory of your SLURM submissions to your dedicated \code{SCRATCH}
+directory. Use something like \code{setwd(Sys.getenv("SCRATCH"))}, if applicable, prior
+to executing \code{runArraySimulation()}.
 }
 \examples{
 

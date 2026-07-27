@@ -289,7 +289,11 @@
 #'   \code{plan()} will be followed instead
 #'
 #' @param packages a character vector of external packages to be used during the simulation (e.g.,
-#'   \code{c('MASS', 'extraDistr', 'simsem')} ). Use this input when running code in
+#'   \code{c('MASS', 'extraDistr', 'simsem')}), though if a logical operator is detected will be passed to
+#'   \code{\link{CheckPackages}} as well to ensure that the strong  package version dependencies are
+#'   verified before executing the code (e.g., \code{c('MASS >= 7.3.65', 'extraDistr == 1.10.0.4')}).
+#'
+#'   Use this input when running code in
 #'   parallel to use non-standard functions from additional packages. Note that any previously attached
 #'   packages explicitly loaded via \code{\link{library}} or \code{\link{require}}
 #'   will be automatically added to this list, provided that they are visible
@@ -405,7 +409,8 @@
 #'
 #'     \item{\code{use_mirai}}{logical (default is \code{TRUE}); when defining the \code{cl}
 #'       object internally, should the cluster object be built using \code{mirai} or \code{parallel}?
-#'       Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25}
+#'       Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25. Note that
+#'       if \code{mirai} is not available then the \code{parallel} package will be used by default instead}
 #'
 #'     \item{\code{stop_on_fatal}}{logical (default is \code{FALSE}); should the simulation be
 #'       terminated immediately when
@@ -607,6 +612,7 @@
 #'
 #' @param ncores number of cores to be used in parallel execution (ignored if using the
 #'   \code{\link[future]{future}} package approach). Default uses all available minus 1
+#'   or \code{replications}, whichever is smaller
 #'
 #' @param save logical; save the temporary simulation state to the hard-drive using
 #'   \code{qs2::qd_save()}? This is useful
@@ -711,8 +717,7 @@
 #'   of all the simulation results for each condition if \code{nrow(Design) > 1}; otherwise, if
 #'   \code{nrow(Design) == 1} or \code{Design} was missing the \code{results} object will be stored as-is
 #'
-#' @param verbose logical; print messages to the R console? Default is \code{TRUE} when
-#'  in interactive mode
+#' @param verbose logical; print messages to the R console? Default is \code{TRUE}
 #'
 #' @return a \code{tibble} from the \code{dplyr} package (also of class \code{'SimDesign'})
 #'   with the original \code{design} conditions in the left-most columns,
@@ -1162,13 +1167,14 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                           debug = 'none', load_seed = NULL, load_seed_prepare = NULL,
                           save = any(replications > 2),
                           store_results = TRUE, save_results = FALSE,
-                          parallel = FALSE, ncores = parallelly::availableCores(omit = 1L),
+                          parallel = FALSE,
+                          ncores = min(parallelly::availableCores(omit = 1L), replications),
                           cl = NULL, notification = 'none', notifier = NULL,
                           beep = FALSE, sound = 1, check.globals = FALSE,
                           CI = .95, seed = NULL, boot_method='none', boot_draws = 1000L,
                           max_errors = 50L, resume = TRUE, save_details = list(),
                           control = list(), not_parallel = NULL, progress = TRUE,
-                          verbose = interactive())
+                          verbose = TRUE)
 {
     max_time.start <- if(is.null(control$max_time.start))
         proc.time()[3L] else control$max_time.start
@@ -1182,6 +1188,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                       all(names(save_details) %in% valid_save_details.list()))
     }
     if(is.null(control$use_mirai)) control$use_mirai <- TRUE
+    if(!requireNamespace("mirai", quietly = TRUE)) control$use_mirai <- TRUE
     if(is.null(control$global_fun_level)) control$global_fun_level <- 2
     if(is.null(control$useAnalyseHandler)) control$useAnalyseHandler <- TRUE
     useAnalyseHandler <- control$useAnalyseHandler
@@ -1199,7 +1206,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         resume <- TRUE
     }
     if(!verbose) control$print_RAM <- FALSE
-    ANALYSE_FUNCTIONS <- TRY_ALL_ANALYSE <- NULL
+    GENERATE_FUNCTIONS <- ANALYSE_FUNCTIONS <- TRY_ALL_ANALYSE <- NULL
     if(is.character(parallel)){
         useFuture <- tolower(parallel) == 'future'
         parallel <- TRUE
@@ -1228,7 +1235,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         } else {
             for(i in 1L:length(generate))
                 generate[[i]] <- compiler::cmpfun(generate[[i]])
-            .SIMDENV$GENERATE_FUNCTIONS <- generate
+            .SIMDENV$GENERATE_FUNCTIONS <- GENERATE_FUNCTIONS <- generate
             generate <- combined_Generate
             for(i in 1L:length(generate)){
                 char_functions <- deparse(substitute(.SIMDENV$GENERATE_FUNCTIONS[[i]]))
@@ -1376,10 +1383,8 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         design <- createDesign(dummy_run=NA)
         dummy_run <- TRUE
     }
-    if(nrow(design) == 1L){
-        verbose <- FALSE
+    if(nrow(design) == 1L)
         store_results <- TRUE
-    }
     if(is.null(attr(design, 'Design.ID')))
         attr(design, 'Design.ID') <- 1L:nrow(design)
     Design.ID <- attr(design, 'Design.ID')
@@ -1460,6 +1465,9 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     packages <- unique(c(packages, 'SimDesign'))
     if(all(names(utils::sessionInfo()$otherPkgs) != 'future'))
         packages <- unique(c(packages, names(utils::sessionInfo()$otherPkgs)))
+    has_pkg_logical <- grepl("=|>|<", packages)
+    if(any(has_pkg_logical))
+        packages[has_pkg_logical] <- CheckPackages(packages[has_pkg_logical])
     char_functions <- deparse(substitute(Functions[[i]]))
     if(any(grepl('browser\\(', char_functions))){
         if(verbose && parallel)
@@ -1511,8 +1519,10 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     if(parallel){
         if(!useFuture && is.null(cl)){
             if(control$use_mirai){
-                cl <- mirai::make_cluster(ncores)
-                on.exit(mirai::stop_cluster(cl), add = TRUE)
+                if(requireNamespace("mirai", quietly = TRUE)){
+                    cl <- mirai::make_cluster(ncores)
+                    on.exit(mirai::stop_cluster(cl), add = TRUE)
+                }
             } else {
                 cl <- parallel::makeCluster(ncores, type=type)
                 on.exit(parallel::stopCluster(cl), add = TRUE)
@@ -1520,6 +1530,8 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         }
         if(!useFuture){
             parallel::clusterExport(cl=cl, export_funs, envir = parent.frame(1L))
+            if(!is.null(GENERATE_FUNCTIONS))
+                parallel::clusterExport(cl=cl, "GENERATE_FUNCTIONS", envir = environment())
             parallel::clusterExport(cl=cl, "ANALYSE_FUNCTIONS", envir = environment())
             parallel::clusterExport(cl=cl, "TRY_ALL_ANALYSE", envir = environment())
             if(!is.null(prepare))

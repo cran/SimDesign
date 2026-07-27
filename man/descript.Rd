@@ -5,7 +5,13 @@
 \alias{get_descriptFuns}
 \title{Compute univariate descriptive statistics}
 \usage{
-descript(df, funs = get_descriptFuns(), discrete = FALSE, collapse = FALSE)
+descript(
+  df,
+  funs = get_descriptFuns(),
+  by_group = FALSE,
+  discrete = FALSE,
+  collapse = FALSE
+)
 
 get_descriptFuns()
 }
@@ -42,9 +48,14 @@ get_descriptFuns()
  Note that by default the \code{na.rm} behavior is set to \code{TRUE}
  in each function call}
 
+\item{by_group}{logical; when \code{group_by()} were used to define the conditioning levels,
+should the output from \code{by()} be organized by these group levels or by variable
+names? Only applicable when more than one variable is being described}
+
 \item{discrete}{logical; include summary statistics for \code{discrete}
 variables only? If \code{TRUE} then only count and proportion
-information for the discrete variables will be returned. For greater flexibility
+information for the discrete variables will be returned, and \code{by_group} will automatically
+be set to \code{TRUE}. For greater flexibility
 in creating cross-tabulated count/proportion information see \code{\link{xtabs}}}
 
 \item{collapse}{logical; should the result be returned as a list output
@@ -96,21 +107,23 @@ mtcars |> descript()
 fmtcars |> descript()               # factors/discrete vars omitted
 fmtcars |> descript(discrete=TRUE)  # discrete variables only
 
-# for discrete variables, xtabs() is generally nicer as cross-tabs can
-# be specified explicitly (though can be cumbersome)
-xtabs(~ am, fmtcars)
-xtabs(~ am, fmtcars) |> prop.table()
-xtabs(~ am + cyl + vs, fmtcars)
-xtabs(~ am + cyl + vs, fmtcars) |> prop.table()
-
 # usual pipe chaining
 fmtcars |> select(mpg, wt) |> descript()
 fmtcars |> subset(mpg > 20) |> select(mpg, wt) |> descript()
 
-# conditioning with group_by()
+# conditioning with group_by(), printing across each variable
 fmtcars |> group_by(cyl) |> descript()
 fmtcars |> group_by(cyl, am) |> descript()
 fmtcars |> group_by(cyl, am) |> select(mpg, wt) |> descript()
+
+# same, but formatting output by group instead of VARIABLE
+fmtcars |> group_by(cyl) |> descript(by_group=TRUE)
+
+# discrete variables also work with group_by()
+fmtcars |> descript(discrete=TRUE)
+fmtcars |> group_by(cyl) |> descript(discrete=TRUE)
+fmtcars |> group_by(am) |> descript(discrete=TRUE)
+fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 
 # with single variables, typical dplyr::summarise() output returned
 fmtcars |> select(mpg) |> descript()
@@ -119,7 +132,10 @@ fmtcars |> group_by(cyl, am) |> select(mpg) |> descript()
 
 # if you want a tibble from the list of information instead
 fmtcars |> group_by(cyl) |> descript(collapse=TRUE)
+fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARS)
 fmtcars |> group_by(am, cyl) |> select(mpg, wt) |> descript(collapse=TRUE)
+fmtcars |> group_by(am, cyl) |> select(mpg, wt) |>
+  descript(collapse=TRUE) |> arrange(VARS)
 
 # post-extraction (if you don't mind doing the extra computations
 #   and extracting afterword)
@@ -129,12 +145,6 @@ fmtcars |> group_by(cyl) |> select(mpg) |> descript() |> select(n, mean)
 fmtcars |> group_by(cyl, am) |> descript() |> select(n, mean)
 fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |>
   select(cyl, VARS, n, mean)
-
-# discrete variables also work with group_by(), though again
-#  xtabs() is generally more flexible
-fmtcars |> group_by(cyl) |> descript(discrete=TRUE)
-fmtcars |> group_by(am) |> descript(discrete=TRUE)
-fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 
 # only compute a subset of summary statistics
 funs <- get_descriptFuns()

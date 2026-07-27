@@ -4,6 +4,7 @@
 \alias{createDesign}
 \alias{print.Design}
 \alias{[.Design}
+\alias{rbind.Design}
 \alias{rbindDesign}
 \title{Create the simulation design object}
 \usage{
@@ -19,6 +20,8 @@ createDesign(
 \method{print}{Design}(x, list2char = TRUE, pillar.sigfig = 5, show.IDs = FALSE, ...)
 
 \method{[}{Design}(x, i, j, ..., drop = FALSE)
+
+\method{rbind}{Design}(..., keep.IDs = FALSE)
 
 rbindDesign(..., keep.IDs = FALSE)
 }

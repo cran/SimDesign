@@ -389,11 +389,11 @@ printDesign <- function(x, whichlist, ..., show.IDs=TRUE, n = NULL,
 #'   that are matched with previous conditions
 #'   (e.g., when using \code{\link{expandDesign}})
 #' @export
-rbindDesign <- function(..., keep.IDs=FALSE){
+rbind.Design <- function(..., keep.IDs=FALSE){
     dots <- list(...)
     for(i in 1:length(dots))
         class(dots[[i]]) <- class(dots[[i]])[-1]
-    x <- do.call(rbind, dots)
+    x <- dplyr::bind_rows(dots)
     ID <- 1:nrow(x)
     if(keep.IDs)
         ID <- do.call(c, lapply(dots, \(x) attr(x, 'Design.ID')))
@@ -401,4 +401,8 @@ rbindDesign <- function(..., keep.IDs=FALSE){
     class(x) <- c('Design', class(x))
     x
 }
+
+#' @rdname createDesign
+#' @export
+rbindDesign <- rbind.Design
 

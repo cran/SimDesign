@@ -216,6 +216,8 @@ SimCollect <- function(dir=NULL, files = NULL, filename = NULL, simobj=NULL,
     if(!is.null(dir) && !is.null(files))
         stop('dir OR files must be specified, not both')
     if(check.only) select <- 'REPLICATIONS'
+    if(!is.null(dir))
+        if(!endsWith(dir, '/')) dir <- paste0(dir, '/')
     if(!is.null(dir)) SimCheck(dir=dir)
     if(!is.null(dir)){
         files <- dir(dir)
@@ -276,9 +278,9 @@ SimCollect <- function(dir=NULL, files = NULL, filename = NULL, simobj=NULL,
     if(length(unique(sapply(readin, ncol))) > 1L){
         tab <- table(sapply(readin, ncol))
         pick <- filenames[as.integer(names(which.min(tab))) == sapply(readin, ncol)]
-        stop(sprintf(c('Number of columns not equal. ',
+        stop(sprintf(c('Number of columns not equal. Please inspect and potentially reSummarise().',
                      'The following files had the fewest columns:\n%s'),
-                     paste0(pick, collapse=', ')))
+                     paste0(pick, collapse='\n')))
     }
     Design.ID <- sapply(readin, \(x) SimExtract(x, 'Design.ID'))
     if(is.matrix(Design.ID)){

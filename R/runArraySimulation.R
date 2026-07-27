@@ -31,6 +31,11 @@
 #' replications should submit a new set of jobs at a later time
 #' to collect the missing information.
 #'
+#' Note that because a large number of files may be stored by this function it is recommended
+#' to change the working directory of your SLURM submissions to your dedicated \code{SCRATCH}
+#' directory. Use something like \code{setwd(Sys.getenv("SCRATCH"))}, if applicable, prior
+#' to executing \code{runArraySimulation()}.
+#'
 #' @param design design object containing simulation conditions on a per row basis.
 #'   This function is design to submit each row as in independent job on a HPC cluster.
 #'   See \code{\link{runSimulation}} for further details
@@ -113,9 +118,9 @@
 #' @param ... additional arguments to be passed to \code{\link{runSimulation}}
 #'
 #' @param verbose logical; pass a verbose flag to \code{\link{runSimulation}}.
-#'   Unlike \code{\link{runSimulation}} this is set to FALSE during interactive
-#'   sessions, though set to TRUE when non-interactive and information about the
-#'   session itself should be stored (e.g., in SLURM \code{.out} files)
+#'   Unlike \code{\link{runSimulation}} this is set to TRUE during interactive
+#'   sessions to collect passive information about the
+#'   session itself (e.g., in SLURM \code{.out} files)
 #'
 #' @export
 #'
@@ -308,7 +313,7 @@ runArraySimulation <- function(design, ..., replications,
                                parallel = FALSE, cl = NULL,
                                ncores = parallelly::availableCores(omit = 1L),
                                save_details = list(), control = list(),
-                               verbose = interactive()){
+                               verbose = TRUE){
     dots <- list(...)
     if(parallel && ncores == 1L) parallel <- FALSE
     if(!is.null(dots$save_results) && isTRUE(dots$save_results))
@@ -349,15 +354,41 @@ runArraySimulation <- function(design, ..., replications,
     max_time.start <- proc.time()[3L]
     if(!is.null(control$max_time))
         control$max_time.start <- max_time.start
+    SLURM <- Sys.getenv('SLURM_JOB_ID') != ""
     for(i in 1L:length(rowpick)){
         row <- rowpick[i]
         seed <- genSeeds(design, iseed=iseed, arrayID=row)
         dsub <- design[row, , drop=FALSE]
         attr(dsub, 'Design.ID') <- attr(design, 'Design.ID')[row]
+        if(verbose){
+            t0 <- Sys.time()
+            cat(sprintf('\nSimulation start date: %s\n', format(t0, "%a %b %d %X %Y")))
+            cat(sprintf('\nArrayID: %s\nDesign row: %s\n',
+                        row, paste0(attr(dsub, 'Design.ID'), collapse=',')))
+            if(attr(dsub, 'Design.ID') != row)
+                cat(sprintf('expandDesign row: %s\n', row))
+            if(SLURM){
+                cat(sprintf('SLURM Node: %s\n', Sys.info()['nodename']))
+                cat(sprintf('SLURM ncores requested: %d \nSLURM_CPUS_PER_TASK: %s \nSLURM_MEM_PER_NODE: %s\n',
+                            ncores, Sys.getenv('SLURM_CPUS_PER_TASK'), Sys.getenv('SLURM_MEM_PER_NODE')))
+                cat(sprintf('SLURM_JOB_ID: %s (Array Task: %s)\n\n',
+                            Sys.getenv('SLURM_JOB_ID'), arrayID))
+            }
+        }
         ret <- runSimulation(design=dsub, replications=replications[row], seed=seed,
                              verbose=verbose, save_details=save_details,
                              parallel=parallel, ncores=ncores, cl=cl,
                              control=control, save=FALSE, resume=FALSE, ...)
+        if(verbose){
+            t1 <- Sys.time()
+            cat(sprintf('\n\nSimulation end date: %s\n', format(t1, "%a %b %d %X %Y")))
+            cat(sprintf('Total elapsed time: %s',
+                        timeFormater(as.numeric(t1 - t0)/60, output='SBATCH')))
+            if("WARNINGS" %in% colnames(ret)) cat(sprintf('\nWARNINGS: %d\n',
+                                                          sum(ret$WARNINGS, na.rm=TRUE)))
+            if("ERRORS" %in% colnames(ret)) cat(sprintf('\nERRORS: %d\n',
+                                                        sum(ret$ERRORS, na.rm=TRUE)))
+        }
         attr(ret, 'extra_info')$number_of_conditions <- nrow(design)
         if(addArrayInfo && (is.null(dots$store_results) ||
            (!is.null(dots$store_results) && isTRUE(dots$store_results)))){
@@ -375,6 +406,8 @@ runArraySimulation <- function(design, ..., replications,
         }
         filename.u <- unique_filename(filename[i], safe=TRUE, verbose=FALSE)
         saveRDS(ret, filename.u)
+        if(verbose)
+            cat(paste('\nSimulation results saved to file:', filename.u), '\n\n')
     }
     if(length(rowpick) > 1L) ret <- NULL
     invisible(ret)
