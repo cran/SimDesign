@@ -51,6 +51,16 @@ get_packages <- function(packages){
     sapply(packages, function(x) as.character(packageVersion(x)))
 }
 
+# find rows of dataframe that equal specific pattern. Return row number
+match.df.rows <- function (pattern, df)
+{
+    stopifnot(length(pattern) == ncol(df))
+    matched <- rep(TRUE, nrow(df))
+    for(i in names(pattern))
+        matched <- matched & df[,i,drop=TRUE] == pattern[,i,drop=TRUE]
+    which(matched)
+}
+
 # base-code borrowed and modified from pbapply
 timeFormater_internal <- function(time, decimals = TRUE){
     dec <- time - floor(time)
@@ -1068,6 +1078,25 @@ valid_control.list <- function()
 valid_save_details.list <- function()
     c("safe", "compname", "out_rootdir", "save_results_dirname", "save_results_filename",
       "save_seeds_dirname", 'arrayID', "tmpfilename")
+
+on_HPC.cluster <- function() {
+    env_vars <- names(Sys.getenv())
+
+    # Common job scheduler prefixes
+    scheduler_prefixes <- c(
+        "SLURM_",  # Slurm Workload Manager
+        "PBS_",    # PBS / Torque
+        "LSF_",    # IBM Spectrum LSF (e.g., LSB_JOBID)
+        "SGE_"     # Sun Grid Engine / Oracle Grid Engine
+    )
+
+    has_scheduler_prefix <- any(sapply(scheduler_prefixes, function(p) any(grepl(paste0("^", p), env_vars))))
+    has_lsf_var <- "LSB_JOBID" %in% env_vars
+    has_grid_env <- "ENVIRONMENT" %in% env_vars && Sys.getenv("ENVIRONMENT") == "BATCH"
+
+    # Return TRUE if any cluster indicators are found
+    return(has_scheduler_prefix || has_lsf_var || has_grid_env)
+}
 
 # Test cases:
 #

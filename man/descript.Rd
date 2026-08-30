@@ -8,6 +8,7 @@
 descript(
   df,
   funs = get_descriptFuns(),
+  margin = NULL,
   by_group = FALSE,
   discrete = FALSE,
   collapse = FALSE
@@ -48,6 +49,9 @@ get_descriptFuns()
  Note that by default the \code{na.rm} behavior is set to \code{TRUE}
  in each function call}
 
+\item{margin}{matched argument passed to \code{\link{prop.table}} for marginal
+proportion output (1 = row, 2 = column, etc)}
+
 \item{by_group}{logical; when \code{group_by()} were used to define the conditioning levels,
 should the output from \code{by()} be organized by these group levels or by variable
 names? Only applicable when more than one variable is being described}
@@ -69,7 +73,7 @@ reflects count/proportion information while the ladder are supplied to a (custom
 of univariate summary functions. As such, quantitative/continuous variable
 information is kept distinct in the output, while discrete variables (e.g.,
 \code{factors} and \code{character} vectors) are returned by using the
-\code{discrete} argument. When applicable a \code{"VARS"} column will be included in the
+\code{discrete} argument. When applicable a \code{"VARIABLE"} column will be included in the
 output to indicate which variable is being summarised on the respective row.
 }
 \details{
@@ -125,6 +129,10 @@ fmtcars |> group_by(cyl) |> descript(discrete=TRUE)
 fmtcars |> group_by(am) |> descript(discrete=TRUE)
 fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 
+# express proportions as row (1) or column (2) marginals (or higher)
+fmtcars |> group_by(cyl) |> descript(discrete=TRUE, margin = 1)
+fmtcars |> group_by(cyl) |> descript(discrete=TRUE, margin = 2)
+
 # with single variables, typical dplyr::summarise() output returned
 fmtcars |> select(mpg) |> descript()
 fmtcars |> group_by(cyl) |> select(mpg) |> descript()
@@ -132,19 +140,20 @@ fmtcars |> group_by(cyl, am) |> select(mpg) |> descript()
 
 # if you want a tibble from the list of information instead
 fmtcars |> group_by(cyl) |> descript(collapse=TRUE)
-fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARS)
+fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARIABLE)
 fmtcars |> group_by(am, cyl) |> select(mpg, wt) |> descript(collapse=TRUE)
 fmtcars |> group_by(am, cyl) |> select(mpg, wt) |>
-  descript(collapse=TRUE) |> arrange(VARS)
+  descript(collapse=TRUE) |> arrange(VARIABLE)
 
 # post-extraction (if you don't mind doing the extra computations
 #   and extracting afterword)
-fmtcars |> descript() |> select(n, mean)
-fmtcars |> select(mpg) |> descript() |> select(n, mean)
-fmtcars |> group_by(cyl) |> select(mpg) |> descript() |> select(n, mean)
-fmtcars |> group_by(cyl, am) |> descript() |> select(n, mean)
+fmtcars |> descript() |> select(VARIABLE, n, mean)
+fmtcars |> select(mpg) |> descript() |> select(VARIABLE, n, mean)
+fmtcars |> group_by(cyl) |> select(mpg) |> descript() |>
+  select(VARIABLE, n, mean)
+fmtcars |> group_by(cyl, am) |> descript() |> select(VARIABLE, n, mean)
 fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |>
-  select(cyl, VARS, n, mean)
+  select(cyl, VARIABLE, n, mean)
 
 # only compute a subset of summary statistics
 funs <- get_descriptFuns()

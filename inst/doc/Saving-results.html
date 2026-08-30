@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-07-27" />
+<meta name="date" content="2026-08-29" />
 
 <title>Saving simulation results and state</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Saving simulation results and state</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-07-27</h4>
+<h4 class="date">2026-08-29</h4>
 
 </div>
 
@@ -1544,16 +1544,6 @@ Summarise &lt;- function(condition, results, fixed_objects) {
 res &lt;- runSimulation(Design, replications = 1000, save=TRUE, filename=&#39;my-simple-sim&#39;,
                      generate=Generate, analyse=Analyse, summarise=Summarise,
                      control = list(stop_on_fatal = TRUE))</code></pre>
-<pre><code>## 
-## Design: 1/3;   Replications: 1000;   RAM Used: 69.9 Mb;   Total Time: 0.00s 
-##  Conditions: N=10
-## 
-## Design: 2/3;   Replications: 1000;   RAM Used: 69.9 Mb;   Total Time: 0.36s 
-##  Conditions: N=20
-## 
-## Design: 3/3;   Replications: 1000;   RAM Used: 70 Mb;   Total Time: 0.69s 
-##  Conditions: N=30
-## </code></pre>
 <p>Check that temporary file still exists.</p>
 <pre class="r"><code>files &lt;- dir()
 files[grepl(&#39;SIMDESIGN&#39;, files)]</code></pre>
@@ -1567,10 +1557,6 @@ files[grepl(&#39;SIMDESIGN&#39;, files)]</code></pre>
 
 res &lt;- runSimulation(Design, replications = 1000, save=TRUE, filename=&#39;my-simple-sim&#39;,
                      generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
-<pre><code>## 
-## Design: 3/3;   Replications: 1000   Total Time: 0.69s 
-##  Conditions: N=30
-## </code></pre>
 <p>Check which files exist.</p>
 <pre class="r"><code>files &lt;- dir()
 files[grepl(&#39;SIMDESIGN&#39;, files)]</code></pre>
@@ -1585,18 +1571,8 @@ files[grepl(&#39;SIMDESIGN&#39;, files)]</code></pre>
 <p>Passing <code>store_results = TRUE</code> stores the <code>results</code> object information that are passed to <code>Summarise()</code> in the returned object. This allows for further inspection of the simulation results, and potential to use functions such as <code>reSummarise()</code> to provide meta-summaries of the simulation at a later time. After the simulation is complete, these results can be extracted using <code>SimResults(res)</code> (or more generally with <code>SimExtract(res, what = &#39;results&#39;)</code>). For example,</p>
 <pre class="r"><code># store_results=TRUE by default
 res &lt;- runSimulation(Design, replications = 3, 
-              generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
-<pre><code>## 
-## Design: 1/3;   Replications: 3;   RAM Used: 70.1 Mb;   Total Time: 0.00s 
-##  Conditions: N=10
-## 
-## Design: 2/3;   Replications: 3;   RAM Used: 70 Mb;   Total Time: 0.00s 
-##  Conditions: N=20
-## 
-## Design: 3/3;   Replications: 3;   RAM Used: 70 Mb;   Total Time: 0.01s 
-##  Conditions: N=30
-## </code></pre>
-<pre class="r"><code>results &lt;- SimResults(res)
+              generate=Generate, analyse=Analyse, summarise=Summarise)
+results &lt;- SimResults(res)
 results</code></pre>
 <pre><code>## # A tibble: 9 × 2
 ##       N     p
@@ -1616,18 +1592,8 @@ results</code></pre>
 <h1 number="3"><span class="header-section-number">3</span> Option: <code>save_results = TRUE</code> (<code>FALSE</code> by default; set to <code>TRUE</code> if RAM is an issue)</h1>
 <p>Finally, the <code>save_results</code> argument will output the <code>results</code> elements that were passed to <code>Summarise()</code> to separate <code>.rds</code> files containing all the analysis results and <code>condition</code> information. This option is supported primarily for simulations that are anticipated to have memory storage issues, where the results are written to the hard-drive and released from memory. Note that when using <code>save_results</code> the <code>save</code> flag is automatically set to <code>TRUE</code> to ensure that the simulation state is correctly tracked.</p>
 <pre class="r"><code>res &lt;- runSimulation(Design, replications = 1000, save_results=TRUE,
-                     generate=Generate, analyse=Analyse, summarise=Summarise)</code></pre>
-<pre><code>## 
-## Design: 1/3;   Replications: 1000;   RAM Used: 70.1 Mb;   Total Time: 0.00s 
-##  Conditions: N=10
-## 
-## Design: 2/3;   Replications: 1000;   RAM Used: 70 Mb;   Total Time: 0.33s 
-##  Conditions: N=20
-## 
-## Design: 3/3;   Replications: 1000;   RAM Used: 70 Mb;   Total Time: 0.68s 
-##  Conditions: N=30
-## </code></pre>
-<pre class="r"><code>dir &lt;- dir()
+                     generate=Generate, analyse=Analyse, summarise=Summarise)
+dir &lt;- dir()
 directory &lt;- dir[grepl(&#39;SimDesign-results&#39;, dir)]
 dir(directory)</code></pre>
 <pre><code>## [1] &quot;results-row-1&quot; &quot;results-row-2&quot; &quot;results-row-3&quot;</code></pre>
@@ -1645,9 +1611,7 @@ str(row1)</code></pre>
 ##  $ error_seeds  : NULL
 ##  $ warnings     : &#39;table&#39; int[0 (1d)] 
 ##   ..- attr(*, &quot;dimnames&quot;)=List of 1
-##   .. ..$ : NULL
-##   .. ..- attr(*, &quot;spec&quot;)=Dotted pair list of 1
-##   .. .. ..$ names: chr &quot;warnings&quot;
+##   .. ..$ warnings: NULL
 ##  $ warning_seeds: NULL</code></pre>
 <pre class="r"><code>row1$condition</code></pre>
 <pre><code>## # A tibble: 1 × 1

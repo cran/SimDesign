@@ -6,7 +6,7 @@
 #' of univariate summary functions. As such, quantitative/continuous variable
 #' information is kept distinct in the output, while discrete variables (e.g.,
 #' \code{factors} and \code{character} vectors) are returned by using the
-#' \code{discrete} argument. When applicable a \code{"VARS"} column will be included in the
+#' \code{discrete} argument. When applicable a \code{"VARIABLE"} column will be included in the
 #' output to indicate which variable is being summarised on the respective row.
 #'
 #' The purpose of this function is to provide
@@ -64,6 +64,9 @@
 #'  be set to \code{TRUE}. For greater flexibility
 #'  in creating cross-tabulated count/proportion information see \code{\link{xtabs}}
 #'
+#' @param margin matched argument passed to \code{\link{prop.table}} for marginal
+#'  proportion output (1 = row, 2 = column, etc)
+#'
 #' @param by_group logical; when \code{group_by()} were used to define the conditioning levels,
 #'   should the output from \code{by()} be organized by these group levels or by variable
 #'   names? Only applicable when more than one variable is being described
@@ -114,6 +117,10 @@
 #' fmtcars |> group_by(am) |> descript(discrete=TRUE)
 #' fmtcars |> group_by(cyl, am) |> descript(discrete=TRUE)
 #'
+#' # express proportions as row (1) or column (2) marginals (or higher)
+#' fmtcars |> group_by(cyl) |> descript(discrete=TRUE, margin = 1)
+#' fmtcars |> group_by(cyl) |> descript(discrete=TRUE, margin = 2)
+#'
 #' # with single variables, typical dplyr::summarise() output returned
 #' fmtcars |> select(mpg) |> descript()
 #' fmtcars |> group_by(cyl) |> select(mpg) |> descript()
@@ -121,19 +128,20 @@
 #'
 #' # if you want a tibble from the list of information instead
 #' fmtcars |> group_by(cyl) |> descript(collapse=TRUE)
-#' fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARS)
+#' fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |> arrange(VARIABLE)
 #' fmtcars |> group_by(am, cyl) |> select(mpg, wt) |> descript(collapse=TRUE)
 #' fmtcars |> group_by(am, cyl) |> select(mpg, wt) |>
-#'   descript(collapse=TRUE) |> arrange(VARS)
+#'   descript(collapse=TRUE) |> arrange(VARIABLE)
 #'
 #' # post-extraction (if you don't mind doing the extra computations
 #' #   and extracting afterword)
-#' fmtcars |> descript() |> select(n, mean)
-#' fmtcars |> select(mpg) |> descript() |> select(n, mean)
-#' fmtcars |> group_by(cyl) |> select(mpg) |> descript() |> select(n, mean)
-#' fmtcars |> group_by(cyl, am) |> descript() |> select(n, mean)
+#' fmtcars |> descript() |> select(VARIABLE, n, mean)
+#' fmtcars |> select(mpg) |> descript() |> select(VARIABLE, n, mean)
+#' fmtcars |> group_by(cyl) |> select(mpg) |> descript() |>
+#'   select(VARIABLE, n, mean)
+#' fmtcars |> group_by(cyl, am) |> descript() |> select(VARIABLE, n, mean)
 #' fmtcars |> group_by(cyl) |> descript(collapse=TRUE) |>
-#'   select(cyl, VARS, n, mean)
+#'   select(cyl, VARIABLE, n, mean)
 #'
 #' # only compute a subset of summary statistics
 #' funs <- get_descriptFuns()
@@ -146,7 +154,7 @@
 #'            median= \(x) median(x, na.rm=TRUE))
 #' fmtcars |> descript(funs=funs2)
 #'
-descript <- function(df, funs=get_descriptFuns(),
+descript <- function(df, funs=get_descriptFuns(), margin = NULL,
                      by_group=FALSE, discrete=FALSE, collapse=FALSE)
 {
 	discrete.fun <- function(x){
@@ -162,6 +170,9 @@ descript <- function(df, funs=get_descriptFuns(),
 	if(!is.data.frame(suppressMessages(df)))
 		df <- as.data.frame(df)
 
+	if(any(colnames(df) == 'VARIABLE'))
+	    stop('df cannot contain the name VARIABLE', call.=FALSE)
+
 	if(collapse || discrete) by_group <- TRUE
 
 	if(length(dplyr::group_keys(df)) && discrete){
@@ -172,10 +183,10 @@ descript <- function(df, funs=get_descriptFuns(),
 	    ret <- lapply(vars, \(x){
 	        form <- sprintf("~ %s + %s", x, paste0(gnames, collapse='+'))
 	        xtab <- xtabs(as.formula(form), data = df)
-	        list(count=xtab, proportions=round(prop.table(xtab),3))
+	        list(COUNTS=xtab, PROPORTIONS=round(prop.table(xtab, margin=margin),3))
 	    })
 	    attr(ret, 'dim') <- length(vars)
-	    attr(ret, 'dimnames') <- list(VARIABLE=paste0(vars, '\n'))
+	    attr(ret, 'dimnames') <- list(VARIABLE=vars)
 	    class(ret) <- c('bybye', 'by')
 	    return(ret)
 
@@ -184,7 +195,8 @@ descript <- function(df, funs=get_descriptFuns(),
 	if(length(dplyr::group_keys(df)) && !by_group){
 	    groupkeys <- na.omit(dplyr::group_keys(df))
 	    vars <- colnames(df)
-	    vars <- vars[!(vars %in% colnames(groupkeys)) & !sapply(df, is.factor)]
+	    vars <- vars[!(vars %in% colnames(groupkeys)) & !sapply(df, is.factor) &
+	                     !sapply(df, is.character)]
 	    if(length(vars) > 1){
 	        ret <- vector('list', length(vars))
 	        names(ret) <- vars
@@ -193,7 +205,7 @@ descript <- function(df, funs=get_descriptFuns(),
 	            ret[[i]] <- descript(df0, funs=funs, discrete=discrete, by_group=TRUE)
 	        }
 	        attr(ret, 'dim') <- length(vars)
-	        attr(ret, 'dimnames') <- list(VARIABLE=paste0(vars, '\n'))
+	        attr(ret, 'dimnames') <- list(VARIABLE=vars)
 	        class(ret) <- c('bybye', 'by')
 	        return(ret)
 	    }
@@ -211,7 +223,6 @@ descript <- function(df, funs=get_descriptFuns(),
 		class(out) <- c('bybye', class(out))
 		if(!discrete && nrow(out[[1]]) == 1){
 		    out <- do.call(rbind, out)
-		    out$VARS <- NULL
 		    out <- dplyr::bind_cols(groupkeys, out)
 		}
 		if(collapse){
@@ -222,6 +233,10 @@ descript <- function(df, funs=get_descriptFuns(),
 		    tmp2 <- as.data.frame(bind_rows(tmp, .id='id'))
 		    tmp2$id <- NULL
 		    out <- dplyr::as_tibble(data.frame(nms, tmp2))
+		}
+		if(by_group){
+		    # browser()
+		    attr(out, 'discrete') <- TRUE
 		}
 		return(out)
 	}
@@ -258,14 +273,14 @@ descript <- function(df, funs=get_descriptFuns(),
 	}
 	if(!discrete){
 		retfull <- do.call(rbind, retfull)
-		ret <- data.frame(VARS=factor(colnames(df)), retfull) |> dplyr::as_tibble()
-		if(nrow(ret) == 1) ret$VARS <- NULL
+		ret <- data.frame(VARIABLE=factor(colnames(df)), retfull) |> dplyr::as_tibble()
 	} else {
 		ret <- retfull
 		names(ret) <- colnames(df)
 		class(ret) <- 'bybye'
 		attr(ret, 'dim') <- length(ret)
-		attr(ret, 'dimnames') <- list(VARIABLE = paste0(colnames(df), '\n'))
+		attr(ret, 'discrete') <- TRUE
+		attr(ret, 'dimnames') <- list(VARIABLE = colnames(df))
 	}
 	ret
 }
@@ -293,16 +308,19 @@ print.bybye <- function (x, ..., vsep)
     d <- dim(x)
     dn <- dimnames(x)
     dnn <- names(dn)
+    is_discrete <- !is.null(attr(x, 'discrete'))
     if (missing(vsep))
         vsep <- paste0('\n', strrep("-", 0.75 * getOption("width")), '\n')
     lapply(X = seq_along(x), FUN = function(i, x, vsep, ...) {
         if (i != 1L && !is.null(vsep))
             cat(vsep, "\n")
-        ii <- i - 1L
-        for (j in seq_along(dn)) {
-            iii <- ii%%d[j] + 1L
-            ii <- ii%/%d[j]
-            cat(dnn[j], ": ", dn[[j]][iii], "\n", sep = "")
+        if(is_discrete){
+            ii <- i - 1L
+            for (j in seq_along(dn)) {
+                iii <- ii%%d[j] + 1L
+                ii <- ii%/%d[j]
+                cat(dnn[j], ": ", dn[[j]][iii], "\n\n", sep = "")
+            }
         }
         print(x[[i]], ...)
     }, x, vsep, ...)

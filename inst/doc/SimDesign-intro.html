@@ -11,7 +11,7 @@
 
 <meta name="author" content="Phil Chalmers" />
 
-<meta name="date" content="2026-07-27" />
+<meta name="date" content="2026-08-29" />
 
 <title>Introduction to the SimDesign package</title>
 
@@ -1505,7 +1505,7 @@ div.tocify {
 
 <h1 class="title toc-ignore">Introduction to the SimDesign package</h1>
 <h4 class="author">Phil Chalmers</h4>
-<h4 class="date">2026-07-27</h4>
+<h4 class="date">2026-08-29</h4>
 
 </div>
 
@@ -1626,35 +1626,11 @@ Design</code></pre>
 <p>The last stage of the <code>SimDesign</code> work-flow is to pass the four defined elements to the <code>runSimulation()</code> function which, unsurprisingly given its name, runs the simulation.</p>
 <p>There are numerous options available in the function, and these should be investigated by reading the <code>help(runSimulation)</code> HTML file. Options for performing simulations in parallel, storing/resuming temporary results, debugging functions, and so on are available. Below we simply request that each condition be run 1000 times on a single processor, and finally store the results to an object called <code>res</code>.</p>
 <pre class="r"><code>res &lt;- runSimulation(Design, replications = 1000, generate=Generate, 
-                         analyse=Analyse, summarise=Summarise)</code></pre>
-<pre><code>## 
-## Design: 1/8;   Replications: 1000;   RAM Used: 70.8 Mb;   Total Time: 0.00s 
-##  Conditions: sample_size=30, distribution=norm
-## 
-## Design: 2/8;   Replications: 1000;   RAM Used: 70.9 Mb;   Total Time: 0.39s 
-##  Conditions: sample_size=60, distribution=norm
-## 
-## Design: 3/8;   Replications: 1000;   RAM Used: 70.9 Mb;   Total Time: 0.76s 
-##  Conditions: sample_size=120, distribution=norm
-## 
-## Design: 4/8;   Replications: 1000;   RAM Used: 71 Mb;   Total Time: 1.13s 
-##  Conditions: sample_size=240, distribution=norm
-## 
-## Design: 5/8;   Replications: 1000;   RAM Used: 71 Mb;   Total Time: 1.52s 
-##  Conditions: sample_size=30, distribution=chi
-## 
-## Design: 6/8;   Replications: 1000;   RAM Used: 71.1 Mb;   Total Time: 1.88s 
-##  Conditions: sample_size=60, distribution=chi
-## 
-## Design: 7/8;   Replications: 1000;   RAM Used: 71.1 Mb;   Total Time: 2.24s 
-##  Conditions: sample_size=120, distribution=chi
-## 
-## Design: 8/8;   Replications: 1000;   RAM Used: 71.2 Mb;   Total Time: 2.65s 
-##  Conditions: sample_size=240, distribution=chi
-## </code></pre>
-<pre class="r"><code># Final simulation object
+                         analyse=Analyse, summarise=Summarise)
+
+# Final simulation object
 res</code></pre>
-<pre><code>## # A tibble: 8 × 19
+<pre><code>## # A tibble: 8 × 18
 ##   sample_size distribution bias.mean_no_trim bias.mean_trim.1 bias.mean_trim.2
 ##         &lt;dbl&gt; &lt;chr&gt;                    &lt;dbl&gt;            &lt;dbl&gt;            &lt;dbl&gt;
 ## 1          30 norm              -0.0048080        -0.0046834       -0.0029265 
@@ -1665,11 +1641,11 @@ res</code></pre>
 ## 6          60 chi               -0.0042835        -0.34631         -0.49384   
 ## 7         120 chi               -0.0050244        -0.34566         -0.48818   
 ## 8         240 chi               -0.000058300      -0.34650         -0.48943   
-## # ℹ 14 more variables: bias.median &lt;dbl&gt;, RMSE.mean_no_trim &lt;dbl&gt;,
+## # ℹ 13 more variables: bias.median &lt;dbl&gt;, RMSE.mean_no_trim &lt;dbl&gt;,
 ## #   RMSE.mean_trim.1 &lt;dbl&gt;, RMSE.mean_trim.2 &lt;dbl&gt;, RMSE.median &lt;dbl&gt;,
 ## #   RE.mean_no_trim &lt;dbl&gt;, RE.mean_trim.1 &lt;dbl&gt;, RE.mean_trim.2 &lt;dbl&gt;,
-## #   RE.median &lt;dbl&gt;, REPLICATIONS &lt;dbl&gt;, SIM_TIME &lt;chr&gt;, RAM_USED &lt;chr&gt;,
-## #   SEED &lt;int&gt;, COMPLETED &lt;chr&gt;</code></pre>
+## #   RE.median &lt;dbl&gt;, REPLICATIONS &lt;dbl&gt;, SIM_TIME &lt;chr&gt;, SEED &lt;int&gt;,
+## #   COMPLETED &lt;chr&gt;</code></pre>
 <p>If <code>runSimulation(..., store_results = TRUE)</code> were used, which is the current default in the package if RAM is not an issue, then the complete stored results can be viewed using</p>
 <pre class="r"><code># Extract complete set of stored results
 results &lt;- SimResults(res)
@@ -1692,81 +1668,74 @@ results</code></pre>
 <pre class="r"><code># summary statistics for complete results
 descript(results)</code></pre>
 <pre><code>## # A tibble: 5 × 12
-##   VARS      n   mean   trim     sd   skew   kurt   min   P25   P50    P75    max
-##   &lt;fct&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;
-## 1 samp…  8000 112.   107.   80.4    0.657 -1.10  30    52.5  90    150    240   
-## 2 mean…  8000   3.00   3.00  0.234  0.340  3.75   1.86  2.89  3.00   3.10   4.63
-## 3 mean…  8000   2.83   2.85  0.279 -0.555  0.701  1.50  2.65  2.90   3.02   4.25
-## 4 mean…  8000   2.76   2.78  0.329 -0.523 -0.169  1.38  2.50  2.85   3.01   4.23
-## 5 medi…  8000   2.69   2.71  0.402 -0.440 -0.498  1.05  2.36  2.81   3.01   4.16</code></pre>
+##   VARIABLE         n   mean   trim     sd   skew   kurt   min   P25   P50    P75
+##   &lt;fct&gt;        &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;
+## 1 sample_size   8000 112.   107.   80.4    0.657 -1.10  30    52.5  90    150   
+## 2 mean_no_trim  8000   3.00   3.00  0.234  0.340  3.75   1.86  2.89  3.00   3.10
+## 3 mean_trim.1   8000   2.83   2.85  0.279 -0.555  0.701  1.50  2.65  2.90   3.02
+## 4 mean_trim.2   8000   2.76   2.78  0.329 -0.523 -0.169  1.38  2.50  2.85   3.01
+## 5 median        8000   2.69   2.71  0.402 -0.440 -0.498  1.05  2.36  2.81   3.01
+## # ℹ 1 more variable: max &lt;dbl&gt;</code></pre>
 <pre class="r"><code># conditional summary statistics using dplyr verbs
 results |&gt; group_by(sample_size, distribution) |&gt; 
     descript()</code></pre>
-<pre><code>## VARIABLE: mean_no_trim
-## 
-## # A tibble: 8 × 13
-##   sample_size distribution     n  mean  trim     sd   skew    kurt   min   P25
-##         &lt;dbl&gt; &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
-## 1          30 chi           1000  3.02  3.02 0.447  0.149  -0.117   1.86  2.71
-## 2          30 norm          1000  3.00  2.99 0.319  0.296   0.108   2.19  2.78
-## 3          60 chi           1000  2.99  2.99 0.224  0.213  -0.0319  2.34  2.84
-## 4          60 norm          1000  3.00  3.00 0.158  0.0822  0.0561  2.47  2.89
-## 5         120 chi           1000  3.00  2.99 0.185  0.0458  0.0342  2.36  2.87
-## 6         120 norm          1000  3.00  3.00 0.125  0.118   0.326   2.59  2.92
-## 7         240 chi           1000  3.00  3.00 0.0908 0.0590  0.0322  2.72  2.94
-## 8         240 norm          1000  3.00  3.00 0.0643 0.0745 -0.189   2.81  2.96
-## # ℹ 3 more variables: P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
+<pre><code>## # A tibble: 8 × 14
+##   sample_size distribution VARIABLE         n  mean  trim     sd   skew    kurt
+##         &lt;dbl&gt; &lt;chr&gt;        &lt;fct&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt;
+## 1          30 chi          mean_no_trim  1000  3.02  3.02 0.447  0.149  -0.117 
+## 2          30 norm         mean_no_trim  1000  3.00  2.99 0.319  0.296   0.108 
+## 3          60 chi          mean_no_trim  1000  2.99  2.99 0.224  0.213  -0.0319
+## 4          60 norm         mean_no_trim  1000  3.00  3.00 0.158  0.0822  0.0561
+## 5         120 chi          mean_no_trim  1000  3.00  2.99 0.185  0.0458  0.0342
+## 6         120 norm         mean_no_trim  1000  3.00  3.00 0.125  0.118   0.326 
+## 7         240 chi          mean_no_trim  1000  3.00  3.00 0.0908 0.0590  0.0322
+## 8         240 norm         mean_no_trim  1000  3.00  3.00 0.0643 0.0745 -0.189 
+## # ℹ 5 more variables: min &lt;dbl&gt;, P25 &lt;dbl&gt;, P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
 ## 
 ## ------------------------------------------------------------
 ##  
-## VARIABLE: mean_trim.1
-## 
-## # A tibble: 8 × 13
-##   sample_size distribution     n  mean  trim     sd   skew    kurt   min   P25
-##         &lt;dbl&gt; &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
-## 1          30 chi           1000  2.70  2.69 0.419  0.170  -0.102   1.50  2.42
-## 2          30 norm          1000  2.65  2.64 0.295  0.368   0.363   1.92  2.45
-## 3          60 chi           1000  2.65  2.65 0.214  0.159  -0.130   2.07  2.51
-## 4          60 norm          1000  2.65  2.65 0.148  0.0650  0.0595  2.10  2.55
-## 5         120 chi           1000  3.00  2.99 0.190  0.0408  0.0225  2.42  2.86
-## 6         120 norm          1000  3.00  3.00 0.129  0.130   0.261   2.61  2.92
-## 7         240 chi           1000  3.00  3.00 0.0940 0.0884  0.0161  2.69  2.94
-## 8         240 norm          1000  3.00  3.00 0.0659 0.0892 -0.161   2.80  2.95
-## # ℹ 3 more variables: P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
+## # A tibble: 8 × 14
+##   sample_size distribution VARIABLE        n  mean  trim     sd   skew    kurt
+##         &lt;dbl&gt; &lt;chr&gt;        &lt;fct&gt;       &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt;
+## 1          30 chi          mean_trim.1  1000  2.70  2.69 0.419  0.170  -0.102 
+## 2          30 norm         mean_trim.1  1000  2.65  2.64 0.295  0.368   0.363 
+## 3          60 chi          mean_trim.1  1000  2.65  2.65 0.214  0.159  -0.130 
+## 4          60 norm         mean_trim.1  1000  2.65  2.65 0.148  0.0650  0.0595
+## 5         120 chi          mean_trim.1  1000  3.00  2.99 0.190  0.0408  0.0225
+## 6         120 norm         mean_trim.1  1000  3.00  3.00 0.129  0.130   0.261 
+## 7         240 chi          mean_trim.1  1000  3.00  3.00 0.0940 0.0884  0.0161
+## 8         240 norm         mean_trim.1  1000  3.00  3.00 0.0659 0.0892 -0.161 
+## # ℹ 5 more variables: min &lt;dbl&gt;, P25 &lt;dbl&gt;, P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
 ## 
 ## ------------------------------------------------------------
 ##  
-## VARIABLE: mean_trim.2
-## 
-## # A tibble: 8 × 13
-##   sample_size distribution     n  mean  trim     sd   skew      kurt   min   P25
-##         &lt;dbl&gt; &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
-## 1          30 chi           1000  2.56  2.55 0.423  0.215  -0.0328    1.38  2.27
-## 2          30 norm          1000  2.51  2.50 0.293  0.378   0.437     1.78  2.30
-## 3          60 chi           1000  2.51  2.51 0.215  0.149  -0.170     1.93  2.37
-## 4          60 norm          1000  2.51  2.51 0.148  0.0699  0.0749    1.94  2.41
-## 5         120 chi           1000  3.00  3.00 0.196  0.0277  0.0462    2.36  2.86
-## 6         120 norm          1000  3.00  3.00 0.134  0.127   0.230     2.57  2.91
-## 7         240 chi           1000  3.00  3.00 0.0977 0.0878 -0.000557  2.69  2.93
-## 8         240 norm          1000  3.00  3.00 0.0684 0.0935 -0.146     2.79  2.95
-## # ℹ 3 more variables: P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
+## # A tibble: 8 × 14
+##   sample_size distribution VARIABLE        n  mean  trim     sd   skew      kurt
+##         &lt;dbl&gt; &lt;chr&gt;        &lt;fct&gt;       &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;     &lt;dbl&gt;
+## 1          30 chi          mean_trim.2  1000  2.56  2.55 0.423  0.215  -0.0328  
+## 2          30 norm         mean_trim.2  1000  2.51  2.50 0.293  0.378   0.437   
+## 3          60 chi          mean_trim.2  1000  2.51  2.51 0.215  0.149  -0.170   
+## 4          60 norm         mean_trim.2  1000  2.51  2.51 0.148  0.0699  0.0749  
+## 5         120 chi          mean_trim.2  1000  3.00  3.00 0.196  0.0277  0.0462  
+## 6         120 norm         mean_trim.2  1000  3.00  3.00 0.134  0.127   0.230   
+## 7         240 chi          mean_trim.2  1000  3.00  3.00 0.0977 0.0878 -0.000557
+## 8         240 norm         mean_trim.2  1000  3.00  3.00 0.0684 0.0935 -0.146   
+## # ℹ 5 more variables: min &lt;dbl&gt;, P25 &lt;dbl&gt;, P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;
 ## 
 ## ------------------------------------------------------------
 ##  
-## VARIABLE: median
-## 
-## # A tibble: 8 × 13
-##   sample_size distribution     n  mean  trim     sd     skew    kurt   min   P25
-##         &lt;dbl&gt; &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
-## 1          30 chi           1000  2.42  2.41 0.476   3.75e-1  0.313   1.05  2.10
-## 2          30 norm          1000  2.36  2.35 0.335   4.09e-1  0.484   1.32  2.13
-## 3          60 chi           1000  2.36  2.36 0.240   2.43e-1 -0.209   1.71  2.20
-## 4          60 norm          1000  2.37  2.37 0.164   2.63e-2  0.0812  1.79  2.26
-## 5         120 chi           1000  3.00  3.00 0.222   7.55e-2  0.173   2.26  2.85
-## 6         120 norm          1000  3.01  3.01 0.157   5.18e-2  0.0579  2.46  2.89
-## 7         240 chi           1000  3.00  3.00 0.113   6.09e-2 -0.0905  2.64  2.92
-## 8         240 norm          1000  3.00  3.00 0.0817 -9.91e-4 -0.172   2.71  2.94
-## # ℹ 3 more variables: P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;</code></pre>
+## # A tibble: 8 × 14
+##   sample_size distribution VARIABLE     n  mean  trim     sd      skew    kurt
+##         &lt;dbl&gt; &lt;chr&gt;        &lt;fct&gt;    &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;
+## 1          30 chi          median    1000  2.42  2.41 0.476   0.375     0.313 
+## 2          30 norm         median    1000  2.36  2.35 0.335   0.409     0.484 
+## 3          60 chi          median    1000  2.36  2.36 0.240   0.243    -0.209 
+## 4          60 norm         median    1000  2.37  2.37 0.164   0.0263    0.0812
+## 5         120 chi          median    1000  3.00  3.00 0.222   0.0755    0.173 
+## 6         120 norm         median    1000  3.01  3.01 0.157   0.0518    0.0579
+## 7         240 chi          median    1000  3.00  3.00 0.113   0.0609   -0.0905
+## 8         240 norm         median    1000  3.00  3.00 0.0817 -0.000991 -0.172 
+## # ℹ 5 more variables: min &lt;dbl&gt;, P25 &lt;dbl&gt;, P50 &lt;dbl&gt;, P75 &lt;dbl&gt;, max &lt;dbl&gt;</code></pre>
 </div>
 <div id="interpreting-the-results" class="section level2" number="2.4">
 <h2 number="2.4"><span class="header-section-number">2.4</span> Interpreting the results</h2>
@@ -1831,7 +1800,7 @@ head(results)</code></pre>
 ## [6,]          3.1         3.1         3.0    3.1</code></pre>
 <pre class="r"><code>descript(results) # common descriptive statistics</code></pre>
 <pre><code>## # A tibble: 4 × 12
-##   VARS           n  mean  trim    sd    skew  kurt   min   P25   P50   P75   max
+##   VARIABLE       n  mean  trim    sd    skew  kurt   min   P25   P50   P75   max
 ##   &lt;fct&gt;      &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
 ## 1 mean_no_t…  1000  3.00  3.00 0.174  0.0821 0.135  2.45  2.89  3.00  3.11  3.67
 ## 2 mean_trim…  1000  3.00  3.00 0.178  0.0656 0.145  2.40  2.88  3.00  3.11  3.67
