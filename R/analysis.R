@@ -5,7 +5,7 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                      save_seeds, save_seeds_dirname, load_seed,
                      export_funs, summarise_asis, warnings_as_errors, progress, store_results,
                      allow_na, allow_nan, use_try, stop_on_fatal, store_warning_seeds,
-                     include_replication_index, packages, .options.mpi, useFuture, multirow,
+                     include_replication_index, packages, useFuture, multirow,
                      allow_gen_errors, max_time.start, max_time, max_RAM, store_Random.seeds, useGenerate,
                      useAnalyseHandler, save_results_filename = NULL, arrayID = NULL)
 {
@@ -13,7 +13,6 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
     #  and number of replications desired
 
     # Call prepare function once per condition if provided
-    prepare_error_seed <- NULL
     prepare_Random.seed <- NULL
     if(!is.null(prepare)) {
         # Restore seed if debugging prepare
@@ -34,10 +33,18 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
         prep_result <- try(prepare(condition=condition, fixed_objects=fixed_objects), silent=TRUE)
 
         if(is(prep_result, 'try-error')){
-            # Capture seed on error (similar to mainsim)
-            prepare_error_seed <- prepare_Random.seed
-            stop(sprintf('prepare() failed for condition %i with error: %s',
-                         condition$ID, as.character(prep_result)), call.=FALSE)
+            msg <- sprintf('prepare() failed for condition %i with error: %s',
+                           condition$ID,
+                           conditionMessage(attr(prep_result, 'condition')))
+            if(stop_on_fatal) stop(msg, call.=FALSE)
+            # treat as a fatal termination of this row, keeping the seed so
+            # that it can be replayed with load_seed_prepare
+            ret <- c(FATAL_TERMINATION=msg)
+            attr(ret, 'prepare_error_seed') <- prepare_Random.seed
+            if(progress)
+                message('\nWARNING: Condition terminated because prepare() failed; ',
+                        'using NA placeholders. \n\t ', msg)
+            return(ret)
         }
         fixed_objects <- prep_result
     }
@@ -182,12 +189,16 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
         }
     }
     if(is.finite(max_time)){
-        not_timed_out <- sapply(results, \(x) !is(x, 'timed_out'))
+        # replications interrupted part way by R.utils::withTimeout() return NULL
+        not_timed_out <- vapply(results, \(x) !is.null(x) && !is(x, 'timed_out'),
+                                logical(1L))
         if(!all(not_timed_out)){
             warning(sprintf('max_time exceeded; %i replications not evaluated for Design row %i',
                             length(not_timed_out) - sum(not_timed_out), condition.row),
                     call.=FALSE )
             results <- results[not_timed_out]
+            if(!length(results))
+                return(structure(NA, class='SimDesign_row_timed_out'))
         }
     }
     if(is(results, 'try-error')){
@@ -199,7 +210,9 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
             splt <- strsplit(out, "Last error message was:   ")[[1L]]
             if(splt[1L] == "Error : Invalid object returned from Analyse()")
                 stop("Analyse() must return a numeric vector, list, or data.frame", call.=FALSE)
-            ret <- c(FATAL_TERMINATION=splt[2L])
+            # errors other than max_errors have no 'Last error message' part
+            ret <- c(FATAL_TERMINATION=if(length(splt) > 1L) splt[2L]
+                     else sub('^Error[^:]*: *', '', out))
             if(progress)
                 message(c('\nWARNING: Condition terminated because of consecutive errors;',
                           ' using NA placeholders. \n\t Last error message was: '),
@@ -210,14 +223,6 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
     ID <- ifelse(multirow, paste0('-', condition$ID), "")
     if(summarise_asis || store_results){
         tabled_results <- toTabledResults(results)
-        if(save_results){
-            browser()
-            tmp <- ifelse(is.null(save_results_filename), 'results-row', save_results_filename)
-            tmpfilename <- paste0(save_results_dirname,
-                                  sprintf('/%s', tmp), ID)
-            qs2::qd_save(list(condition=condition, results=tabled_results),
-                    file.path(save_results_out_rootdir, tmpfilename))
-        }
         if(summarise_asis) return(tabled_results)
     }
 
@@ -263,7 +268,7 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                            condition=condition, fixed_objects=fixed_objects), TRUE)
     if(!use_try){
         if(is(sim_results, 'try-error')){
-            on.exit(myundebug(Functions$summarise))
+            on.exit(myundebug(Functions$summarise), add = TRUE)
             debug(Functions$summarise)
             try(Functions$summarise(results=results,
                                 condition=condition, fixed_objects=fixed_objects), TRUE)
@@ -287,8 +292,6 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
     attr(ret, 'error_seeds') <- try_error_seeds
     attr(ret, 'warning_seeds') <- warning_message_seeds
     attr(ret, 'summarise_list') <- summarise_list
-    if(!is.null(prepare_error_seed))
-        attr(ret, 'prepare_error_seed') <- prepare_error_seed
 
     if(store_results)
         attr(ret, 'full_results') <- tabled_results

@@ -1240,16 +1240,8 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             for(i in 1L:length(generate))
                 generate[[i]] <- compiler::cmpfun(generate[[i]])
             .SIMDENV$GENERATE_FUNCTIONS <- GENERATE_FUNCTIONS <- generate
+            on.exit(.SIMDENV$GENERATE_FUNCTIONS <- NULL, add = TRUE)
             generate <- combined_Generate
-            for(i in 1L:length(generate)){
-                char_functions <- deparse(substitute(.SIMDENV$GENERATE_FUNCTIONS[[i]]))
-                if(any(grepl('browser\\(', char_functions))){
-                    if(verbose && parallel)
-                        message(paste0('A browser() call was detected. Parallel processing/object ',
-                                       'saving will be disabled while visible'))
-                    save <- save_results <- save_seeds <- parallel <- MPI <- useFuture <- FALSE
-                }
-            }
         }
     }
     if(is.list(analyse)){
@@ -1263,19 +1255,12 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             for(i in 1L:length(analyse))
                 analyse[[i]] <- compiler::cmpfun(analyse[[i]])
             .SIMDENV$ANALYSE_FUNCTIONS <- ANALYSE_FUNCTIONS <- analyse
+            on.exit(.SIMDENV$ANALYSE_FUNCTIONS <- .SIMDENV$TRY_ALL_ANALYSE <- NULL,
+                    add = TRUE)
             .SIMDENV$TRY_ALL_ANALYSE <- TRY_ALL_ANALYSE  <-
                 ifelse(is.null(control$try_all_analyse),
                        TRUE, control$try_all_analyse)
             analyse <- combined_Analyses
-            for(i in 1L:length(ANALYSE_FUNCTIONS)){
-                char_functions <- deparse(substitute(ANALYSE_FUNCTIONS[[i]]))
-                if(any(grepl('browser\\(', char_functions))){
-                    if(verbose && parallel)
-                        message(paste0('A browser() call was detected. Parallel processing/object ',
-                                       'saving will be disabled while visible'))
-                    save <- save_results <- save_seeds <- parallel <- MPI <- useFuture <- FALSE
-                }
-            }
         }
     }
     stopifnot(notification %in% c('none', 'condition', 'complete'))
@@ -1305,8 +1290,6 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     max_RAM <- sbatch_RAM2bytes(max_RAM)
     MPI <- ifelse(is.null(control$MPI), FALSE, control$MPI)
 
-    .options.mpi <- ifelse(is.null(control$.options.mpi),
-                           list(), control$.options.mpi)
     type <- if(is.null(control$type))
         ifelse(.Platform$OS.type == 'windows', 'PSOCK', 'FORK')
         else control$type
@@ -1333,9 +1316,6 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             save <- save_results <- TRUE
         }
     } else save <- FALSE
-    if(!all(names(save_results) %in%
-            c('compname', 'save_results_dirname')))
-        stop('save_details contains elements that are not supported', call.=FALSE)
     generate <- compiler::cmpfun(generate)
     analyse <- compiler::cmpfun(analyse)
 
@@ -1467,19 +1447,24 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         verbose <- FALSE
     }
     packages <- unique(c(packages, 'SimDesign'))
-    if(all(names(utils::sessionInfo()$otherPkgs) != 'future'))
-        packages <- unique(c(packages, names(utils::sessionInfo()$otherPkgs)))
+    otherPkgs <- .packages()
+    otherPkgs <- otherPkgs[!vapply(otherPkgs, function(x)
+        identical(utils::packageDescription(x, fields = 'Priority'), 'base'),
+        logical(1L))]
+    if(all(otherPkgs != 'future'))
+        packages <- unique(c(packages, otherPkgs))
     has_pkg_logical <- grepl("=|>|<", packages)
     if(any(has_pkg_logical))
         packages[has_pkg_logical] <- CheckPackages(packages[has_pkg_logical])
-    char_functions <- deparse(substitute(Functions[[i]]))
-    if(any(grepl('browser\\(', char_functions))){
+    # inspect every user-supplied function (including list elements)
+    user_funs <- c(Functions, GENERATE_FUNCTIONS, ANALYSE_FUNCTIONS, list(prepare))
+    if(any(vapply(user_funs, uses_call, logical(1L), name='browser'))){
         if(verbose && parallel)
             message(paste0('A browser() call was detected. Parallel processing/object ',
                     'saving will be disabled while visible'))
         save <- save_results <- save_seeds <- parallel <- MPI <- useFuture <- FALSE
     }
-    if(any(grepl('attach\\(', char_functions)))
+    if(any(vapply(user_funs, uses_call, logical(1L), name='attach')))
         stop('Did you mean to use Attach() instead of attach()?', call.=FALSE)
     was_tibble <- FALSE
     if(is(design, 'tbl') || is(design, 'tbl_df')){
@@ -1558,13 +1543,21 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     names(Result_list) <- rownames(design)
     time0 <- time1 <- proc.time()[3L]
     files <- dir(out_rootdir)
+    resuming <- FALSE
     if(resume && !MPI && any(files == tmpfilename) && is.null(load_seed) && debug == 'none'){
+        resuming <- TRUE
         if(verbose && is.na(resume.row))
             message(sprintf(c('Resuming simulation from %s file. ',
                               '\nIf not intended, use SimClean() prior to calling runSimulation()'),
                             file.path(out_rootdir, tmpfilename)))
 
         Result_list <- SimRead(file.path(out_rootdir, tmpfilename))
+        # re-attach the stored replication results kept in per-row files
+        for(j in seq_along(Result_list)){
+            rowfile <- file.path(out_rootdir, tmp_rowfile(tmpfilename, j))
+            if(!is.null(Result_list[[j]]) && file.exists(rowfile))
+                attr(Result_list[[j]], 'full_results') <- qs2::qd_read(rowfile)
+        }
         if(unname(attr(Result_list, 'SimDesign_names')['design_names']) !=
            paste0(colnames(design), collapse=';'))
             stop('design names are not the same upon resuming simulation.', call.=FALSE)
@@ -1584,18 +1577,21 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                    grepl('reached elapsed time limit', colnames(Result_list[[pick_tmp - 1]]))))
                 pick_tmp <- pick_tmp - 1
         start <- ifelse(is.na(resume.row), pick_tmp, resume.row)
-        time0 <- time1 - Result_list[[start-1L]]$SIM_TIME
     }
     TIME0 <- proc.time()[3L]
-    if(file.exists(tmpfilename)){
+    if(resuming){
         tmp <- attr(Result_list, 'SimDesign_names')
-        save_results_dirname <- tmp['save_results_dirname']
-        save_seeds_dirname <- tmp['save_seeds_dirname']
-        design_names <- tmp['design_names']
+        strip_root <- function(x){
+            root <- paste0(out_rootdir, '/')
+            x <- unname(x)
+            if(startsWith(x, root)) substring(x, nchar(root) + 1L) else x
+        }
+        save_results_dirname <- strip_root(tmp['save_results_dirname'])
+        save_seeds_dirname <- strip_root(tmp['save_seeds_dirname'])
     }
     if(save_results){
         save <- TRUE
-        if(!file.exists(file.path(out_rootdir, tmpfilename))) {
+        if(!resuming) {
             if(safe && is.null(save_results_filename)){
                 tmp <- save_results_dirname
                 count <- 1L
@@ -1617,7 +1613,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     }
     if(save_seeds){
         save <- TRUE
-        if(!file.exists(file.path(out_rootdir, tmpfilename))) {
+        if(!resuming) {
             if(safe){
                 tmp <- save_seeds_dirname
                 count <- 1L
@@ -1677,6 +1673,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         if(max_RAM < 0)
             stop(sprintf('max_RAM must be higher than %s. Please increase', RAM_used()), call.=FALSE)
     }
+    terminated_early <- row_timed_out <- FALSE
     for(i in start:end){
         time0 <- proc.time()[3L]
         if(summarise_asis){
@@ -1695,7 +1692,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                                          prepare=prepare,
                                          load_seed_prepare=load_seed_prepare,
                                          cl=if(i %in% not_parallel) NULL else cl,
-                                         MPI=MPI, .options.mpi=.options.mpi, seed=seed[i],
+                                         MPI=MPI, seed=seed[i],
                                          boot_draws=boot_draws, boot_method=boot_method, CI=CI,
                                          save=save, allow_na=allow_na, allow_nan=allow_nan,
                                          save_results=save_results,
@@ -1717,6 +1714,10 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                                          progress=progress, store_results=FALSE, use_try=use_try,
                                          stop_on_fatal=stop_on_fatal, max_time=max_time, max_RAM=max_RAM,
                                          allow_gen_errors=!SimSolveRun, logging=control$logging)
+            if(is(Result_list[[i]], 'SimDesign_row_timed_out')){
+                terminated_early <- row_timed_out <- TRUE
+                break
+            }
             time1 <- proc.time()[3L]
             stored_time <- stored_time + (time1 - time0)
         } else {
@@ -1739,7 +1740,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                             prepare=prepare,
                             load_seed_prepare=load_seed_prepare,
                             cl=if(i %in% not_parallel) NULL else cl,
-                            MPI=MPI, .options.mpi=.options.mpi, seed=seed[i],
+                            MPI=MPI, seed=seed[i],
                             store_Random.seeds=store_Random.seeds,
                             boot_method=boot_method, boot_draws=boot_draws, CI=CI,
                             save=save, allow_na=allow_na, allow_nan=allow_nan,
@@ -1761,6 +1762,10 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                             progress=progress, store_results=store_results, use_try=use_try,
                             stop_on_fatal=stop_on_fatal, max_time=max_time, max_RAM=max_RAM,
                             allow_gen_errors=!SimSolveRun, logging=control$logging)
+            if(is(tmp, 'SimDesign_row_timed_out')){
+                terminated_early <- row_timed_out <- TRUE
+                break
+            }
             if(SimSolveRun){
                 full_results <- attr(tmp, 'full_results')
                 condition <- if(was_tibble) dplyr::as_tibble(design[i,]) else design[i,]
@@ -1789,8 +1794,17 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             Result_list[[i]]$COMPLETED <- date()
             time1 <- proc.time()[3L]
             Result_list[[i]]$SIM_TIME <- time1 - time0
-            if(save || save_results)
-                qs2::qd_save(Result_list, file.path(out_rootdir, tmpfilename))
+            if(save || save_results){
+                if(store_results && !is.null(stored_Results))
+                    qs2::qd_save(stored_Results,
+                                 file.path(out_rootdir, tmp_rowfile(tmpfilename, i)))
+                tmp_list <- Result_list
+                for(j in seq_along(tmp_list))
+                    if(!is.null(tmp_list[[j]]))
+                        attr(tmp_list[[j]], 'full_results') <- NULL
+                qs2::qd_save(tmp_list, file.path(out_rootdir, tmpfilename))
+                rm(tmp_list)
+            }
         }
 
         if(notification == "condition") {
@@ -1808,16 +1822,40 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         if(print_RAM)
             memory_used[i+1L] <- RAM_used()
         if(nrow(design) > 1L && i < nrow(design)){
-            if((time1 - TIME0) > max_time){
-                stop('max_time exceeded. See the stored temporary files for last evaluated results',
-                     call.=FALSE)
-            }
-            if(is.finite(max_RAM)){
-                if(RAM_used(format = FALSE) > max_RAM)
-                    stop('max_RAM exceeded. See the stored temporary files for last evaluated results',
-                         call.=FALSE)
+            exceeded <- if((time1 - TIME0) > max_time) 'max_time'
+                else if(is.finite(max_RAM) && RAM_used(format = FALSE) > max_RAM) 'max_RAM'
+                else NULL
+            if(!is.null(exceeded)){
+                warning(sprintf(paste0('%s exceeded; returning the %i completed design row(s) ',
+                                       'of %i.%s'), exceeded, i, nrow(design),
+                                if(save || save_results)
+                                    ' Call runSimulation() again with the same inputs to resume.'
+                                else ''), call.=FALSE)
+                terminated_early <- TRUE
+                break
             }
         }
+    }
+    if(terminated_early){
+        # rows that started but could not evaluate any replication are dropped
+        if(row_timed_out){
+            Result_list[i] <- list(NULL)
+            i <- i - 1L
+            warning(sprintf(paste0('max_time exceeded; returning the %i completed design row(s) ',
+                                   'of %i.%s'), i, nrow(design),
+                            if(save || save_results)
+                                ' Call runSimulation() again with the same inputs to resume.'
+                            else ''), call.=FALSE)
+            if(i == 0L)
+                stop('max_time exceeded before any replication was evaluated', call.=FALSE)
+        }
+        keep <- seq_len(i)
+        Result_list <- Result_list[keep]
+        design <- design[keep, , drop=FALSE]
+        replications <- replications[keep]
+        Design.ID <- Design.ID[keep]
+        memory_used <- memory_used[c(1L, keep + 1L)]
+        if(length(seed) > 1L) seed <- seed[keep]
     }
 
     memory_used <- memory_used[-1L]
@@ -1830,11 +1868,14 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     }
     if(store_results && !summarise_asis){
         stored_Results_list <- lapply(Result_list, \(x) attr(x, 'full_results'))
-        if(is(stored_Results_list[[1L]], 'data.frame') ||
-           is(stored_Results_list[[1L]], 'matrix')){
-            for(i in seq_len(length(stored_Results_list)))
+        # fatally terminated rows have no stored results
+        first_stored <- Find(Negate(is.null), stored_Results_list)
+        if(is(first_stored, 'data.frame') || is(first_stored, 'matrix')){
+            for(i in seq_len(length(stored_Results_list))){
+                if(is.null(stored_Results_list[[i]])) next
                 stored_Results_list[[i]] <- cbind(design[i,],
                                                  stored_Results_list[[i]], row.names=NULL)
+            }
             stored_Results_list <- dplyr::bind_rows(stored_Results_list)
             stored_Results_list$ID <- NULL
             stored_Results_list <- dplyr::as_tibble(stored_Results_list)
@@ -1974,7 +2015,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     if(!is.null(filename)) pick <- c(save, pick)
     attr(Final, "ERROR_msg") <- dplyr::as_tibble(collect_unique(ERROR_msg))
     attr(Final, "WARNING_msg") <- dplyr::as_tibble(collect_unique(WARNING_msg))
-    attr(Final, 'extra_info') <- list(sessionInfo = sessioninfo::session_info(), packages=pack_vers,
+    attr(Final, 'extra_info') <- list(sessionInfo = cached_session_info(), packages=pack_vers,
                                       save_info = c(filename=filename,
                                                     save_results_dirname=save_results_dirname,
                                                     save_seeds_dirname=save_seeds_dirname)[pick],
@@ -1998,7 +2039,13 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             message(paste('\nSaving simulation results to file:', filename))
         saveRDS(Final, file.path(out_rootdir, filename))
     }
-    if(save || save_results || save_seeds) file.remove(file.path(out_rootdir, tmpfilename))
+    if((save || save_results || save_seeds) && !terminated_early){
+        file.remove(file.path(out_rootdir, tmpfilename))
+        rowfiles <- file.path(out_rootdir,
+                              tmp_rowfile(tmpfilename, seq_len(length(Result_list))))
+        rowfiles <- rowfiles[file.exists(rowfiles)]
+        if(length(rowfiles)) file.remove(rowfiles)
+    }
     if(notification %in% c('condition', 'complete')) notify_single_or_list(notifier, "complete", list(final = Final))
     if(beep)
         beepr::beep(sound=sound)

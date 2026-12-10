@@ -1,5 +1,45 @@
 .SIMDENV <- new.env(parent=emptyenv())
 
+# small FIFO cache for deterministic set-up work in data generators (e.g., polynomial
+# coefficients and intermediate correlations in rValeMaurelli() and rHeadrick())
+gen_cache_get <- function(name, key){
+    cache <- .SIMDENV$gen_cache[[name]]
+    for(entry in cache)
+        if(identical(entry$key, key)) return(entry$value)
+    NULL
+}
+
+gen_cache_set <- function(name, key, value, max_size = 50L){
+    if(is.null(.SIMDENV$gen_cache)) .SIMDENV$gen_cache <- list()
+    cache <- c(list(list(key=key, value=value)), .SIMDENV$gen_cache[[name]])
+    if(length(cache) > max_size) cache <- cache[seq_len(max_size)]
+    .SIMDENV$gen_cache[[name]] <- cache
+    invisible(NULL)
+}
+
+with_preserved_seed <- function(expr, seed = NULL){
+    if(exists('.Random.seed', envir=globalenv(), inherits=FALSE)){
+        old_seed <- get('.Random.seed', envir=globalenv(), inherits=FALSE)
+        on.exit(assign('.Random.seed', old_seed, envir=globalenv()))
+    } else {
+        on.exit(if(exists('.Random.seed', envir=globalenv(), inherits=FALSE))
+            rm('.Random.seed', envir=globalenv()))
+    }
+    if(!is.null(seed)) set.seed(seed)
+    expr
+}
+
+cached_session_info <- function(){
+    key <- c(loadedNamespaces(), '|', search())
+    if(is.null(.SIMDENV$session_info) || !identical(.SIMDENV$session_info_key, key)){
+        .SIMDENV$session_info <- sessioninfo::session_info()
+        .SIMDENV$session_info_key <- key
+    }
+    ret <- .SIMDENV$session_info
+    ret$platform$date <- format(Sys.Date())
+    ret
+}
+
 # return a character vector of functions defined in .GlobalEnv
 parent_env_fun <- function(level=2){
     ret <- NULL
@@ -450,49 +490,6 @@ unwind_apply_wind.list <- function(lst, mat, fun, ...){
     ret
 }
 
-lapply_timer <- function(X, FUN, max_time, max_RAM, ...){
-    if(is.finite(max_time)){
-        ret <- vector('list', length(X))
-        total <- max_time
-        elapsed <- 0
-        time_left <- total
-        for(i in 1L:length(ret)){
-            st <- proc.time()['elapsed']
-            val <- R.utils::withTimeout(FUN(i, ...),
-                                        timeout = time_left,
-                                        onTimeout = 'warning')
-            elapsed <- elapsed + proc.time()['elapsed'] - st
-            time_left <- total - elapsed
-            ret[[i]] <- val
-            if(time_left <= 0){
-                message(sprintf(c("Simulation terminated due to max_time constraint",
-                                " (%i/%i replications evaluated)."), i, length(ret)))
-                ret <- ret[1L:i]
-                break
-            }
-            if(is.finite(max_RAM) && object.size(ret) > max_RAM){
-                message(sprintf(c("Simulation terminated due to max_RAM constraint",
-                                  " (%i/%i replications evaluated)."), i, length(ret)))
-                ret <- ret[1L:i]
-                break
-            }
-        }
-    } else {
-        ret <- vector('list', length(X))
-        for(i in 1L:length(ret)){
-            val <- FUN(i, ...)
-            ret[[i]] <- val
-            if(is.finite(max_RAM) && object.size(ret) > max_RAM){
-                message(sprintf(c("Simulation terminated due to max_RAM constraint",
-                                  " (%i/%i replications evaluated)."), i, length(ret)))
-                ret <- ret[1L:i]
-                break
-            }
-        }
-    }
-    ret
-}
-
 combined_Analyses <- function(condition, dat, fixed_objects){
     if(!is.null(.SIMDENV$ANALYSE_FUNCTIONS)){
         ANALYSE_FUNCTIONS <- .SIMDENV$ANALYSE_FUNCTIONS
@@ -507,7 +504,7 @@ combined_Analyses <- function(condition, dat, fixed_objects){
         tried <- try(ANALYSE_FUNCTIONS[[i]](condition=condition, dat=dat,
                                             fixed_objects=fixed_objects), silent=TRUE)
         if(is(tried, 'try-error')){
-            if(tried == 'Error : ANALYSEIF RAISED ERROR\n')
+            if(inherits(attr(tried, 'condition'), 'SimDesign_AnalyseIf'))
                 tried <- NULL
             else if(!TRY_ALL_ANALYSE) return(tried)
         }
@@ -535,22 +532,27 @@ combined_Generate <- function(condition, fixed_objects){
     if(!is.null(.SIMDENV$GENERATE_FUNCTIONS))
         GENERATE_FUNCTIONS <- .SIMDENV$GENERATE_FUNCTIONS
     nfuns <- length(GENERATE_FUNCTIONS)
-    ret <- vector('list', nfuns)
     nms <- names(GENERATE_FUNCTIONS)
-    names(ret) <- nms
     if(is.null(nms)) nms <- 1L:nfuns
+    ret <- NULL
+    generated <- FALSE
     for(i in nms){
         tried <- try(GENERATE_FUNCTIONS[[i]](condition=condition,
                                             fixed_objects=fixed_objects), silent=TRUE)
         if(is(tried, 'try-error')){
-            if(tried == 'Error : GENERATEIF RAISED ERROR\n')
-                tried <- NULL
-        } else ret <- tried
+            if(inherits(attr(tried, 'condition'), 'SimDesign_GenerateIf')) next
+            stop(conditionMessage(attr(tried, 'condition')), call.=FALSE)
+        }
+        ret <- tried
+        generated <- TRUE
     }
-    if(is.null(ret))
+    if(!generated)
         stop('No data was generated for supplied condition. Please fix', call.=FALSE)
     ret
 }
+
+uses_call <- function(fun, name)
+    is.function(fun) && !is.primitive(fun) && name %in% all.names(body(fun))
 
 toTabledResults <- function(results){
     tabled_results <- if(is.data.frame(results[[1]]) && nrow(results[[1L]]) == 1L){
@@ -567,7 +569,10 @@ stackResults <- function(results){
     if(!is.list(results[[1L]]) || (is.data.frame(results[[1L]]) &&
                                    nrow(results[[1L]]) == 1L)){
         old_nms <- names(results[[1L]])
-        results <- as.data.frame(do.call(rbind, results))
+        fast <- is.data.frame(results[[1L]]) && !anyDuplicated(old_nms) &&
+            all(vapply(results, function(x) identical(names(x), old_nms), logical(1L)))
+        stacked <- if(fast) tryCatch(dplyr::bind_rows(results), error=function(e) NULL)
+        results <- as.data.frame(if(is.null(stacked)) do.call(rbind, results) else stacked)
         if(length(unique(colnames(results))) != ncol(results) && ncol(results) > 1L)
             stop('Object of results returned from analyse must have unique names', call.=FALSE)
         rownames(results) <- NULL
@@ -894,8 +899,16 @@ genSeeds <- function(design = 1L, iseed = NULL, arrayID = NULL, old.seeds = NULL
         }
     } else {
         rngkind <- RNGkind()
+        old_seed <- if(exists('.Random.seed', envir = globalenv(), inherits = FALSE))
+            get('.Random.seed', envir = globalenv(), inherits = FALSE) else NULL
+        on.exit({
+            RNGkind(rngkind[1L], rngkind[2L], rngkind[3L])
+            if(is.null(old_seed)){
+                if(exists('.Random.seed', envir = globalenv(), inherits = FALSE))
+                    rm('.Random.seed', envir = globalenv())
+            } else assign('.Random.seed', old_seed, envir = globalenv())
+        })
         RNGkind("L'Ecuyer-CMRG")
-        on.exit({RNGkind(rngkind[1L]); set.seed(NULL)})
         seed <- if(!is.null(arrayID)) vector('list', 1L)
             else vector('list', nrow(design))
         set.seed(iseed)
@@ -1180,3 +1193,7 @@ SimRead <- function(filename){
     else try(qs2::qd_read(filename), TRUE)
     tmp
 }
+
+tmp_rowfile <- function(tmpfilename, row)
+    paste0(sub('SIMDESIGN-TEMPFILE_', 'SIMDESIGN-TEMPROWS_', tmpfilename, fixed=TRUE),
+           '-row-', row)

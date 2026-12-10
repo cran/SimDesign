@@ -289,8 +289,6 @@ RMSE <- function(estimate, parameter = NULL, type = 'RMSE', center = mean,
     if(is.data.frame(parameter)) parameter <- unlist(parameter)
     stopifnot(is.vector(parameter))
     if(length(parameter) == 1L) parameter <- rep(parameter, n_col)
-    ret <- sapply(1L:ncol(estimate), function(i)
-        sqrt(mean((estimate[,i] - parameter[i])^2)))
     equal_len <- length(estimate) == length(parameter)
     if(!equal_len)
         stopifnot(ncol(estimate) == length(parameter))
@@ -500,7 +498,7 @@ MAE <- function(estimate, parameter = NULL, type = 'MAE', center = mean,
     if(isList(estimate)){
         return(unwind_apply_wind.list(
             lst=estimate, mat=parameter, fun=MAE, center=center,
-            type=type, abs=abs, percent=percent, unname=unname))
+            type=type, percent=percent, unname=unname))
     }
 
     if(is.data.frame(estimate)) estimate <- as.matrix(estimate)
@@ -1064,7 +1062,8 @@ ECR <- function(CIs, parameter, tails = FALSE, CI_width = FALSE,
         for(i in seq(1L, ncol(CIs), by=2L)){
             ret <- c(ret, ECR(CIs[,c(i, i+1L)], parameter=parameter,
                               tails=tails, names=names[ind],
-                              CI_width=CI_width))
+                              CI_width=CI_width, complement=complement,
+                              unname=unname))
             ind <- ind + 1L
         }
         return(ret)

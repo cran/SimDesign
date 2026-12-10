@@ -162,7 +162,8 @@
 #
 #' @param maxiter the maximum number of iterations (default 100) except when
 #'   \code{wait.time} is specified (automatically increased to 3000
-#'   to avoid early termination)
+#'   to avoid early termination). When \code{replications} is a \code{list}
+#'   this must be larger than its \code{burnin.iter}
 #'
 #' @param parallel for parallel computing for slower simulation experiments
 #'   (see \code{\link{runSimulation}} for details)
@@ -482,6 +483,8 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
 
     # robust <- FALSE
     org.opts <- options()
+    if(is.data.frame(design))
+        design <- dplyr::as_tibble(design)
     options(warn = 1)
     on.exit(options(org.opts), add = TRUE)
     if(is.null(control$print_RAM)) control$print_RAM <- FALSE
@@ -493,14 +496,20 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     }
     if(!is.null(wait.time) && !is.character(wait.time))
         wait.time <- as.character(wait.time)
+    min.total.reps <- 0L
     if(is.list(replications)){
         if(is.null(replications$burnin.iter)) replications$burnin.iter <- burnin.iter else
             burnin.iter <- replications$burnin.iter
-        if(is.null(replications$burnin.reps)) replications$burnin.reps <- 100L
+        if(is.null(replications$burnin.reps)) replications$burnin.reps <- 50L
         if(is.null(replications$max.reps)) replications$max.reps <- 500L
         if(is.null(replications$increase.by)) replications$increase.by <- 10L
         min.total.reps <- ifelse(is.null(replications$min.total.reps),
-                                 7500L, replications$min.total.reps)
+                                 9000L, replications$min.total.reps)
+        if(maxiter <= burnin.iter)
+            stop(sprintf(paste0('maxiter (%i) must be larger than replications$burnin.iter (%i). ',
+                                'Increase maxiter, lower burnin.iter, or pass replications ',
+                                'as a vector of length maxiter'), as.integer(maxiter),
+                         as.integer(burnin.iter)), call.=FALSE)
         replications <- with(replications,
                              pmin(max.reps, c(rep(burnin.reps, burnin.iter),
                                               seq(burnin.reps, by=increase.by,
@@ -532,14 +541,17 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
                 .SIMDENV$stored_history <- .SIMDENV$include_reps <- NULL,
             add = TRUE)
     on.exit(.SIMDENV$FromSimSolve <- NULL, add = TRUE)
+    on.exit(.SIMDENV$ANALYSE_FUNCTIONS <- .SIMDENV$SimSolveInteger <- NULL,
+            add = TRUE)
     solve_name <- apply(design, 1L, function(x) colnames(design)[is.na(x)])
 
     if(missing(generate) && !missing(analyse))
         generate <- function(condition, dat, fixed_objects){}
     GENERATE_FUNCTIONS <- generate
-    char_functions <- c(deparse(substitute(ANALYSE_FUNCTIONS)),
-                             deparse(substitute(GENERATE_FUNCTIONS)))
-    if(any(grepl('browser\\(', char_functions))){
+    user_funs <- c(if(is.list(analyse)) analyse else list(analyse),
+                   if(is.list(generate)) generate else list(generate),
+                   list(summarise))
+    if(any(vapply(user_funs, uses_call, logical(1L), name='browser'))){
         if(verbose && parallel)
             message(paste0('A browser() call was detected. Parallel processing ',
                            'will be disabled while browser() is visible'))
@@ -568,7 +580,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
         attr(design.row, 'SimSolve') <- TRUE
         ret <- runSimulation(design=design.row, replications=replications,
                              generate=generate, analyse=analyse,
-                             summarise=summarise, parallel=parallel, cl=cl,
+                             summarise=summarise, parallel=if(useFuture) 'future' else parallel, cl=cl,
                              save=FALSE, resume=FALSE, verbose=FALSE,
                              control=.SIMDENV$FromSimSolve$control, ...) |>
             manageWarnings(suppress="\'package:stats\' may not be available when loading")
@@ -593,24 +605,19 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     if(missing(analyse))
         stop('analyse function for root required', call.=FALSE)
     if(missing(interval))
-        stop('analyse function for root required', call.=FALSE)
+        stop('interval required', call.=FALSE)
+    if(is.data.frame(interval)) interval <- as.matrix(interval)
     if(!is.matrix(interval)){
-        stopifnot(ncol(interval) == 2L)
+        if(length(interval) != 2L)
+            stop('interval must be a vector of length 2 or a matrix with 2 columns',
+                 call.=FALSE)
         interval <- matrix(interval, nrow=nrow(design), ncol=2, byrow=TRUE)
     }
-    stopifnot(is.matrix(interval))
+    if(ncol(interval) != 2L || nrow(interval) != nrow(design))
+        stop('interval matrix must have 2 columns and one row per design row',
+             call.=FALSE)
     roots <- vector('list', nrow(design))
     .SIMDENV$SimSolveInteger <- integer
-    if(is.character(parallel)){
-        useFuture <- tolower(parallel) == 'future'
-        parallel <- TRUE
-    } else useFuture <- FALSE
-    if(parallel){
-        if(!useFuture && is.null(cl)){
-            cl <- parallel::makeCluster(ncores, type=type)
-            on.exit(parallel::stopCluster(cl), add = TRUE)
-        }
-    }
     export_funs <- parent_env_fun(control$global_fun_level)
     if(parallel){
         if(!useFuture && is.null(cl)){
@@ -636,7 +643,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     }
     if(integer){
         if(!all(apply(interval, 1L, function(int)
-            !all(as.integer(int) != int))))
+            all(as.integer(int) == int))))
             stop(c('Search interval contains decimals while algorithm is currently',
                    ' using integer=TRUE search'), call.=FALSE)
     }
@@ -678,7 +685,6 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
             .SIMDENV$stored_results[1:len] <- root_info$stored_results
             .SIMDENV$stored_history[1:len] <- root_info$stored_history
         }
-        on.exit(.SIMDENV <- NULL, add=TRUE)
         if(method == 'ProBABLI'){
             roots[[i]] <- try(PBA(root.fun, interval=interval[i, , drop=TRUE], b=b,
                                   design.row=as.data.frame(design[i,]),
@@ -734,7 +740,8 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     if(file.exists(tmpfilename)) file.remove(tmpfilename)
     ret <- design
     vals <- sapply(roots, function(x) x$root)
-    ret[, which(is.na(ret[i,])), drop=TRUE] <- vals
+    for(r in seq_len(nrow(ret)))
+        ret[r, which(is.na(design[r, ]))] <- vals[r]
     attr(ret, 'roots') <- roots
     attr(ret, 'summarise_fun') <- summarise
     attr(ret, 'solve_name') <- solve_name
